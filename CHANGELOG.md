@@ -3,7 +3,7 @@
 ## 1.2.0 — 2026-12-06
 
 ### Changed
-- Smoother maximize animation: synced to the display refresh (display link) with ease-in-out timing (0.25 s). The window grows from where it is, with position and size changing together. (A two-phase slide-then-grow variant was tried and dropped: moving to the corner first looked unnatural.)
+- Smoother maximize animation: synced to the display refresh (display link), first step immediately on click, position and size sent concurrently so the app renders both in one pass, and sine ease-in-out (0.28 s) for the most even step sizes. Measured on TextEdit: 18–19 frames, no edge moving backwards, typical step 16 ms. The window grows from where it is, with position and size changing together. (A two-phase slide-then-grow variant was tried and dropped: moving to the corner first looked unnatural.)
 
 ### Fixed
 - The green button of MacShift's own Settings window now maximizes too (handled in-process with AppKit's native animated resize).
