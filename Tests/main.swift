@@ -88,8 +88,17 @@ expect(!MaximizePlanner.isInTrafficLightRegion(CGPoint(x: 600, y: 400), windowFr
 
 // MARK: Animation
 
-expect(WindowAnimator.easeOut(0) == 0 && WindowAnimator.easeOut(1) == 1, "ease-out starts at 0 and ends at 1")
-expect(WindowAnimator.easeOut(0.5) > 0.5, "ease-out is ahead of linear halfway")
+expect(WindowAnimator.easeInOut(0) == 0 && WindowAnimator.easeInOut(1) == 1, "easing starts at 0 and ends at 1")
+expect(abs(WindowAnimator.easeInOut(0.5) - 0.5) < 0.001, "ease-in-out is symmetric")
+expect(WindowAnimator.easeInOut(0.1) < 0.1, "ease-in-out starts gently")
+let grow = WindowAnimator.plan(from: small, to: visibleFrame)
+expect(grow.map(\.kind) == [.slide, .resize], "maximize: slide first, then grow")
+expect(grow[0].to.size == small.size && grow[0].to.origin == visibleFrame.origin, "slide keeps the size")
+expect(grow[1].from.origin == grow[1].to.origin, "grow keeps the top-left fixed (no edge wobble)")
+let shrink = WindowAnimator.plan(from: visibleFrame, to: small)
+expect(shrink.map(\.kind) == [.resize, .slide], "restore: shrink first, then slide")
+expect(shrink[0].from.origin == shrink[0].to.origin, "shrink keeps the top-left fixed")
+expect(WindowAnimator.plan(from: small, to: small).isEmpty, "no-op needs no animation")
 expect(WindowAnimator.interpolate(small, visibleFrame, 0) == small, "interpolation starts at the original frame")
 expect(WindowAnimator.interpolate(small, visibleFrame, 1) == visibleFrame, "interpolation ends at the target frame")
 let mid = WindowAnimator.interpolate(small, visibleFrame, 0.5)

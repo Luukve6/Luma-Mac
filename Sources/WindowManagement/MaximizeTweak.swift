@@ -14,6 +14,9 @@
 //  Only a click that AX positively identifies as the green button of a
 //  window whose frame is settable is consumed — everything else (including
 //  the hover menu, which needs no click) is passed through untouched.
+//  MacShift's own windows are handled in-process with NSWindow's native
+//  animated setFrame (an app can't send Accessibility requests to itself
+//  from its main thread).
 //  The tap runs on its own thread so it can never be delayed by MacShift's
 //  UI, and it is removed immediately when the tweak stops or Accessibility
 //  permission is revoked.
@@ -32,6 +35,7 @@ final class MaximizeTweak: Tweak {
     private let animator = WindowAnimator()
     private var interceptor: GreenButtonInterceptor?
     private var savedFrames: [WindowKey: CGRect] = [:]
+    private var savedOwnFrames: [Int: CGRect] = [:]
     private var terminationObserver: NSObjectProtocol?
     private let config = InterceptorConfig()
 
@@ -45,8 +49,13 @@ final class MaximizeTweak: Tweak {
 
     func start() {
         guard interceptor == nil else { return }
-        let interceptor = GreenButtonInterceptor(config: config) { [weak self] window in
-            DispatchQueue.main.async { self?.toggle(window) }
+        let interceptor = GreenButtonInterceptor(config: config) { [weak self] target in
+            DispatchQueue.main.async {
+                switch target {
+                case .external(let window): self?.toggle(window)
+                case .own(let windowNumber): self?.toggleOwn(windowNumber)
+                }
+            }
         }
         guard interceptor.start() else {
             Log.window.error("event tap could not be created")
@@ -68,6 +77,7 @@ final class MaximizeTweak: Tweak {
         if let terminationObserver { NSWorkspace.shared.notificationCenter.removeObserver(terminationObserver) }
         terminationObserver = nil
         savedFrames.removeAll()
+        savedOwnFrames.removeAll()
         Log.window.debug("stopped")
     }
 
@@ -86,18 +96,37 @@ final class MaximizeTweak: Tweak {
         case .maximize(let frame):
             savedFrames[key] = current
             if savedFrames.count > 256 { savedFrames.remove(at: savedFrames.startIndex) }
-            animator.move(window, from: current, to: frame, animated: animate)
+            animator.move(window, from: current, to: frame, animated: animate, on: screen)
             Log.window.debug("maximized \(String(describing: current), privacy: .public) → \(String(describing: frame), privacy: .public)")
         case .restore(let frame):
             savedFrames[key] = nil
-            animator.move(window, from: current, to: frame, animated: animate)
+            animator.move(window, from: current, to: frame, animated: animate, on: screen)
             Log.window.debug("restored → \(String(describing: frame), privacy: .public)")
         case .none:
             break
         }
     }
 
-    var rememberedWindowCount: Int { savedFrames.count }
+    /// Same toggle for MacShift's own windows, using AppKit directly (AppKit
+    /// coordinates throughout; the planner is coordinate-system agnostic).
+    private func toggleOwn(_ windowNumber: Int) {
+        guard let window = NSApp.windows.first(where: { $0.windowNumber == windowNumber }),
+              let screen = window.screen ?? NSScreen.main else { return }
+        let animated = animate && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        switch MaximizePlanner.decide(current: window.frame, target: screen.visibleFrame,
+                                      saved: savedOwnFrames[windowNumber], restoreOnSecondClick: restoreOnSecondClick) {
+        case .maximize(let frame):
+            savedOwnFrames[windowNumber] = window.frame
+            window.setFrame(frame, display: true, animate: animated)
+        case .restore(let frame):
+            savedOwnFrames[windowNumber] = nil
+            window.setFrame(frame, display: true, animate: animated)
+        case .none:
+            break
+        }
+    }
+
+    var rememberedWindowCount: Int { savedFrames.count + savedOwnFrames.count }
 }
 
 /// Hashable identity for an AXUIElement (CFEqual/CFHash semantics).
@@ -126,9 +155,14 @@ final class InterceptorConfig {
 
 // MARK: - Event tap
 
+enum MaximizeTarget {
+    case external(AXUIElement)
+    case own(windowNumber: Int)
+}
+
 final class GreenButtonInterceptor {
     private let config: InterceptorConfig
-    private let onMaximize: (AXUIElement) -> Void
+    private let onMaximize: (MaximizeTarget) -> Void
 
     private var thread: Thread?
     private var runLoop: CFRunLoop?
@@ -145,7 +179,7 @@ final class GreenButtonInterceptor {
         return element
     }()
 
-    init(config: InterceptorConfig, onMaximize: @escaping (AXUIElement) -> Void) {
+    init(config: InterceptorConfig, onMaximize: @escaping (MaximizeTarget) -> Void) {
         self.config = config
         self.onMaximize = onMaximize
     }
@@ -235,7 +269,7 @@ final class GreenButtonInterceptor {
                 return Unmanaged.passUnretained(event)
             }
             swallowNextUp = true
-            onMaximize(hit.window)
+            onMaximize(hit.target)
             return nil
 
         default:
@@ -244,7 +278,7 @@ final class GreenButtonInterceptor {
     }
 
     private struct Hit {
-        let window: AXUIElement
+        let target: MaximizeTarget
         let isFullScreenButton: Bool
     }
 
@@ -253,7 +287,8 @@ final class GreenButtonInterceptor {
     private func greenButton(at point: CGPoint) -> Hit? {
         // 1. Cheap pre-filter on the window server's list: is the topmost
         //    normal (layer 0) window here clicked near its top-left corner?
-        guard let pid = Self.ownerOfNormalWindowCorner(at: point), pid != ownPid else { return nil }
+        guard let pid = Self.ownerOfNormalWindowCorner(at: point) else { return nil }
+        if pid == ownPid { return ownGreenButton(at: point) }
 
         // 2. Ask Accessibility what is really under the pointer. The
         //    system-wide hit test respects everything drawn on top (menus,
@@ -286,7 +321,26 @@ final class GreenButtonInterceptor {
             Log.window.debug("tap: green button on unsupported window")
             return nil
         }
-        return Hit(window: window, isFullScreenButton: isFullScreen)
+        return Hit(target: .external(window), isFullScreenButton: isFullScreen)
+    }
+
+    /// MacShift's own windows: ask AppKit on the main thread (the main thread
+    /// never waits for this thread, so this cannot deadlock).
+    private func ownGreenButton(at quartzPoint: CGPoint) -> Hit? {
+        DispatchQueue.main.sync {
+            let point = CGPoint(x: quartzPoint.x, y: ScreenGeometry.primaryHeight - quartzPoint.y)
+            for window in NSApp.orderedWindows where window.isVisible && window.styleMask.contains(.resizable) {
+                guard let button = window.standardWindowButton(.zoomButton), !button.isHidden,
+                      let superview = button.superview else { continue }
+                let inWindow = superview.convert(button.frame, to: nil)
+                guard window.convertToScreen(inWindow).contains(point) else { continue }
+                if window.styleMask.contains(.fullScreen) { return nil }
+                let canFullScreen = window.collectionBehavior.contains(.fullScreenPrimary)
+                    || !window.collectionBehavior.contains(.fullScreenNone)
+                return Hit(target: .own(windowNumber: window.windowNumber), isFullScreenButton: canFullScreen)
+            }
+            return nil
+        }
     }
 
     /// Owner of the frontmost layer-0 window containing `point`, if the point
