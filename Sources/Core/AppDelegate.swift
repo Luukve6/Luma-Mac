@@ -21,6 +21,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
            event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem {
             launchedAsLoginItem = true
         }
+        // Fallback: whether a ServiceManagement login item carries that flag
+        // isn't documented. The Dock starts when the user session starts, so
+        // a launch within a minute of it is treated as a login launch.
+        if let dockLaunch = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.launchDate,
+           Date().timeIntervalSince(dockLaunch) < 60 {
+            launchedAsLoginItem = true
+        }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
