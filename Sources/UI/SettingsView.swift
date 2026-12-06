@@ -19,7 +19,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .general: "General"
         case .dock: "Dock"
         case .windows: "Windows"
-        case .switcher: "App Switcher"
+        case .switcher: "Switcher"
         case .permissions: "Permissions"
         case .about: "About"
         }
@@ -221,18 +221,56 @@ private struct WindowsPane: View {
 
 private struct SwitcherPane: View {
     @ObservedObject var settings = SettingsStore.shared
+    @ObservedObject var permissions = PermissionMonitor.shared
+
+    private var replacesCommandTab: Bool {
+        settings.windowSwitcherEnabled && settings.windowSwitcherShortcut == .commandTab
+    }
 
     var body: some View {
         Form {
             PermissionBanner()
             Section {
-                Toggle("Restore minimized windows on ⌘⇥", isOn: $settings.switcherRestoreEnabled)
-                Toggle("Restore only when no visible windows remain", isOn: $settings.switcherOnlyWhenNoVisibleWindows)
-                    .disabled(!settings.switcherRestoreEnabled)
+                Toggle("Window switcher with previews", isOn: $settings.windowSwitcherEnabled)
+                Picker("Shortcut", selection: $settings.windowSwitcherShortcut) {
+                    ForEach(WindowSwitcherShortcut.allCases) { Text($0.label).tag($0) }
+                }
+                .disabled(!settings.windowSwitcherEnabled)
+                Toggle("Show window previews", isOn: $settings.windowSwitcherShowPreviews)
+                    .disabled(!settings.windowSwitcherEnabled)
+                if settings.windowSwitcherEnabled, settings.windowSwitcherShowPreviews, !permissions.screenRecordingGranted {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: "rectangle.dashed.badge.record")
+                            .foregroundStyle(.orange)
+                        Explanation(text: "Previews need the Screen Recording permission. Until then the switcher shows app icons and window titles. macOS applies the permission after MacShift is reopened.")
+                        Spacer()
+                        Button("Grant…") { permissions.requestScreenRecording() }
+                    }
+                }
+                Toggle("Include minimized windows", isOn: $settings.windowSwitcherIncludeMinimized)
+                    .disabled(!settings.windowSwitcherEnabled)
+                Toggle("Include apps without windows", isOn: $settings.windowSwitcherIncludeAppsWithoutWindows)
+                    .disabled(!settings.windowSwitcherEnabled)
+            } header: {
+                Text("Window Switcher")
             } footer: {
-                Explanation(text: "The native app switcher is not replaced. When you switch to an app that only has minimized windows, MacShift brings back the one you minimized last and gives it focus. A window you just minimized from the Dock is never reopened.")
+                Explanation(text: "Like Alt+Tab on Windows: hold the modifier and press Tab to see every window on this Space, release to switch to the selected window. A quick tap goes back to the previous window. While open: Tab / ⇧Tab or arrows to move, Esc to cancel, Q quits the app, W closes the window, M minimizes, H hides. Click a preview to switch to it.")
+            }
+
+            Section {
+                Toggle("Restore minimized windows on ⌘⇥", isOn: $settings.switcherRestoreEnabled)
+                    .disabled(replacesCommandTab)
+                Toggle("Restore only when no visible windows remain", isOn: $settings.switcherOnlyWhenNoVisibleWindows)
+                    .disabled(!settings.switcherRestoreEnabled || replacesCommandTab)
+            } header: {
+                Text("Native App Switcher")
+            } footer: {
+                Explanation(text: replacesCommandTab
+                    ? "Not used while the window switcher replaces ⌘⇥: it brings back exactly the window you pick."
+                    : "The native app switcher is not replaced. When you switch to an app that only has minimized windows, MacShift brings back the one you minimized last and gives it focus. A window you just minimized from the Dock is never reopened.")
             }
         }
+        .onAppear { permissions.refresh() }
     }
 }
 
@@ -259,7 +297,25 @@ private struct PermissionsPane: View {
                 }
                 Button("Open Privacy & Security Settings…") { permissions.openAccessibilitySettings() }
             } footer: {
-                Explanation(text: "MacShift needs no other permissions: no Screen Recording, no Input Monitoring, no network access. If Accessibility is turned off, all tweaks stop safely and macOS behaves as standard.")
+                Explanation(text: "If Accessibility is turned off, all tweaks stop safely and macOS behaves as standard.")
+            }
+
+            Section {
+                LabeledContent {
+                    if permissions.screenRecordingGranted {
+                        Label("Granted", systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                    } else {
+                        Button("Grant Access…") { permissions.requestScreenRecording() }
+                    }
+                } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Screen Recording (optional)")
+                        Explanation(text: "Only for window previews in the window switcher. Windows are captured at thumbnail size while the switcher is open, kept in memory only, and discarded when it closes.")
+                    }
+                }
+            } footer: {
+                Explanation(text: "MacShift needs nothing else: no Input Monitoring, no network access. Nothing ever leaves your Mac.")
             }
         }
         .onAppear { permissions.refresh() }

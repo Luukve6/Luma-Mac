@@ -47,6 +47,7 @@ tests() {
         Sources/AppSwitcher/SwitcherRestorePlanner.swift \
         Sources/WindowManagement/MaximizePlanner.swift \
         Sources/WindowManagement/WindowAnimator.swift \
+        Sources/WindowSwitcher/WindowSwitcherPlanner.swift \
         Sources/Utilities/AX.swift \
         Tests/main.swift
     "$BUILD/LogicTests"
@@ -61,7 +62,7 @@ release() {
 
     # shellcheck disable=SC2086
     swiftc -O -wmo -target "$TARGET" -module-name "$APP" \
-        -framework AppKit -framework SwiftUI -framework ServiceManagement \
+        -framework AppKit -framework SwiftUI -framework ServiceManagement -framework ScreenCaptureKit \
         -o "$BUNDLE/Contents/MacOS/$APP" $SOURCES
     strip -x "$BUNDLE/Contents/MacOS/$APP" 2>/dev/null || true
 

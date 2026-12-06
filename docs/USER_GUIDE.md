@@ -15,8 +15,9 @@
 | General | Launch at login, Show menu bar icon, Pause all tweaks, Reset Settings, Quit | uit / aan / uit |
 | Dock | Click active app to minimize · When clicked (minimize active window / hide app) · Restore minimized window on click | aan · minimize · aan |
 | Windows | Windows-style maximize · Restore original size on second click · Animate resizing · Option-click for native fullscreen | aan · aan · aan · aan |
-| App Switcher | Restore minimized windows on ⌘⇥ · Only when no visible windows remain | aan · aan |
-| Permissions | Status van Toegankelijkheid + snelkoppelingen | — |
+| Switcher | Window switcher with previews · Shortcut (⌘⇥ / ⌥⇥) · Show window previews · Include minimized windows · Include apps without windows | uit · ⌘⇥ · aan · aan · aan |
+| Switcher | Restore minimized windows on ⌘⇥ · Only when no visible windows remain (niet actief als de vensterwisselaar ⌘⇥ vervangt) | aan · aan |
+| Permissions | Toegankelijkheid (verplicht) en Schermopname (optioneel, alleen voor voorvertoningen) | — |
 | About | Versie, Apple Silicon-status, licenties, lokale diagnostiek | — |
 
 Alle instellingen worden direct opgeslagen (`~/Library/Preferences/nl.macshift.app.plist`).
@@ -33,6 +34,13 @@ Alle instellingen worden direct opgeslagen (`~/Library/Preferences/nl.macshift.a
 - De originele appwisselaar blijft volledig intact (⌘⇧⇥ en Q in de wisselaar werken gewoon).
 - Wissel je naar een app waarvan alle vensters geminimaliseerd zijn, dan komt het laatst geminimaliseerde venster terug met focus.
 - Een venster dat je net via het Dock hebt geminimaliseerd, wordt niet meteen weer geopend.
+
+**Vensterwisselaar (optioneel, Switcher → Window switcher with previews)**
+- Houd ⌘ ingedrukt en druk op Tab → een raster met alle vensters op deze Space, plus (optioneel) geminimaliseerde vensters, verborgen apps en apps zonder venster.
+- Loslaten → je gaat naar precies dat *venster*. Snel ⌘⇥ tikken → terug naar het vorige venster, zonder dat het raster verschijnt.
+- Tab / ⇧Tab / pijltjes / ` = verplaatsen · Esc = annuleren · Q = app stoppen · W = venster sluiten · M = minimaliseren · H = app verbergen · klikken = wisselen.
+- Voorvertoningen vragen de permissie Schermopname. Zonder die permissie zie je iconen en titels. Na het geven van de permissie moet je MacShift opnieuw openen.
+- Kies ⌥⇥ als snelkoppeling als je de originele ⌘⇥ wilt houden.
 
 **Groene knop**
 - Klik → venster groeit met een korte animatie tot het scherm tussen menubalk en Dock gevuld is (zelfde Space, geen fullscreen). De animatie kan uit via Windows → Animate resizing en wordt overgeslagen bij "Verminder beweging".

@@ -25,7 +25,7 @@ final class WindowLedger {
 
     private var dockInteraction: [pid_t: (date: Date, kind: DockInteractionKind)] = [:]
 
-    enum DockInteractionKind { case click, minimized, restored }
+    enum DockInteractionKind { case click, minimized, restored, windowSwitcher }
 
     func noteDockInteraction(pid: pid_t, kind: DockInteractionKind) {
         dockInteraction[pid] = (Date(), kind)

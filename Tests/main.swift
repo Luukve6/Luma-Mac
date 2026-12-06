@@ -112,5 +112,28 @@ let secondary = CGRect(x: 1470, y: -200, width: 1920, height: 1080)  // external
 expect(ScreenGeometry.axRect(fromAppKit: secondary, primaryHeight: primaryHeight).minY == primaryHeight - secondary.maxY,
        "secondary display flip uses primary height")
 
+// MARK: Window switcher
+
+typealias WSP = WindowSwitcherPlanner
+expect(WSP.initialIndex(count: 5, firstIsFrontmost: true, backward: false) == 1, "quick ⌘⇥ selects the previous window")
+expect(WSP.initialIndex(count: 5, firstIsFrontmost: false, backward: false) == 0, "front app without windows: first window")
+expect(WSP.initialIndex(count: 1, firstIsFrontmost: true, backward: false) == 0, "single window stays selected")
+expect(WSP.initialIndex(count: 5, firstIsFrontmost: true, backward: true) == 4, "⌘⇧⇥ starts at the last window")
+expect(WSP.initialIndex(count: 0, firstIsFrontmost: false, backward: true) == 0, "empty list is safe")
+expect(WSP.move(4, .next, count: 5, columns: 3) == 0, "Tab wraps to the first")
+expect(WSP.move(0, .previous, count: 5, columns: 3) == 4, "⇧Tab wraps to the last")
+expect(WSP.move(1, .down, count: 5, columns: 3) == 4, "down moves one row")
+expect(WSP.move(2, .down, count: 5, columns: 3) == 2, "down skips a missing cell and wraps to the same column")
+expect(WSP.move(0, .up, count: 5, columns: 3) == 3, "up wraps to the last row")
+expect(WSP.move(1, .down, count: 3, columns: 3) == 1, "single row: up/down do nothing")
+expect(WSP.command(forKeyCode: 48, shift: true) == .previous, "⇧Tab goes back")
+expect(WSP.command(forKeyCode: 53, shift: false) == .cancel, "Esc cancels")
+expect(WSP.command(forKeyCode: 12, shift: false) == .quitApp, "Q quits")
+expect(WSP.command(forKeyCode: 0, shift: false) == .swallow, "other keys are swallowed")
+expect(WSP.columns(count: 3, cellWidth: 262, availableWidth: 1300) == 3, "few windows: one row")
+expect(WSP.columns(count: 7, cellWidth: 262, availableWidth: 1300) == 4, "7 windows on a 4-wide screen: balanced 4+3")
+expect(WSP.columns(count: 10, cellWidth: 262, availableWidth: 1300) == 4, "10 windows: 4+4+2 (max 4 wide)")
+expect(WSP.columns(count: 5, cellWidth: 262, availableWidth: 100) == 1, "narrow screen: one column")
+
 print("\(passes) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

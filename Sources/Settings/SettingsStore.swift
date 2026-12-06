@@ -32,6 +32,11 @@ final class SettingsStore: ObservableObject {
         case maximizeAnimate
         case switcherRestoreEnabled
         case switcherOnlyWhenNoVisibleWindows
+        case windowSwitcherEnabled
+        case windowSwitcherShortcut
+        case windowSwitcherShowPreviews
+        case windowSwitcherIncludeMinimized
+        case windowSwitcherIncludeAppsWithoutWindows
         case hasCompletedFirstLaunch
     }
 
@@ -55,6 +60,12 @@ final class SettingsStore: ObservableObject {
     @Published var switcherRestoreEnabled: Bool { didSet { store(.switcherRestoreEnabled, switcherRestoreEnabled) } }
     @Published var switcherOnlyWhenNoVisibleWindows: Bool { didSet { store(.switcherOnlyWhenNoVisibleWindows, switcherOnlyWhenNoVisibleWindows) } }
 
+    @Published var windowSwitcherEnabled: Bool { didSet { store(.windowSwitcherEnabled, windowSwitcherEnabled) } }
+    @Published var windowSwitcherShortcut: WindowSwitcherShortcut { didSet { store(.windowSwitcherShortcut, windowSwitcherShortcut.rawValue) } }
+    @Published var windowSwitcherShowPreviews: Bool { didSet { store(.windowSwitcherShowPreviews, windowSwitcherShowPreviews) } }
+    @Published var windowSwitcherIncludeMinimized: Bool { didSet { store(.windowSwitcherIncludeMinimized, windowSwitcherIncludeMinimized) } }
+    @Published var windowSwitcherIncludeAppsWithoutWindows: Bool { didSet { store(.windowSwitcherIncludeAppsWithoutWindows, windowSwitcherIncludeAppsWithoutWindows) } }
+
     var hasCompletedFirstLaunch: Bool {
         get { defaults.bool(forKey: Key.hasCompletedFirstLaunch.rawValue) }
         set { defaults.set(newValue, forKey: Key.hasCompletedFirstLaunch.rawValue) }
@@ -72,6 +83,11 @@ final class SettingsStore: ObservableObject {
         Key.maximizeAnimate.rawValue: true,
         Key.switcherRestoreEnabled.rawValue: true,
         Key.switcherOnlyWhenNoVisibleWindows.rawValue: true,
+        Key.windowSwitcherEnabled.rawValue: false,
+        Key.windowSwitcherShortcut.rawValue: WindowSwitcherShortcut.commandTab.rawValue,
+        Key.windowSwitcherShowPreviews.rawValue: true,
+        Key.windowSwitcherIncludeMinimized.rawValue: true,
+        Key.windowSwitcherIncludeAppsWithoutWindows.rawValue: true,
     ]
 
     init(defaults: UserDefaults = .standard) {
@@ -88,6 +104,11 @@ final class SettingsStore: ObservableObject {
         maximizeAnimate = defaults.bool(forKey: Key.maximizeAnimate.rawValue)
         switcherRestoreEnabled = defaults.bool(forKey: Key.switcherRestoreEnabled.rawValue)
         switcherOnlyWhenNoVisibleWindows = defaults.bool(forKey: Key.switcherOnlyWhenNoVisibleWindows.rawValue)
+        windowSwitcherEnabled = defaults.bool(forKey: Key.windowSwitcherEnabled.rawValue)
+        windowSwitcherShortcut = WindowSwitcherShortcut(rawValue: defaults.string(forKey: Key.windowSwitcherShortcut.rawValue) ?? "") ?? .commandTab
+        windowSwitcherShowPreviews = defaults.bool(forKey: Key.windowSwitcherShowPreviews.rawValue)
+        windowSwitcherIncludeMinimized = defaults.bool(forKey: Key.windowSwitcherIncludeMinimized.rawValue)
+        windowSwitcherIncludeAppsWithoutWindows = defaults.bool(forKey: Key.windowSwitcherIncludeAppsWithoutWindows.rawValue)
     }
 
     private func store(_ key: Key, _ value: Any) {
@@ -114,6 +135,11 @@ final class SettingsStore: ObservableObject {
         maximizeAnimate = defaults.bool(forKey: Key.maximizeAnimate.rawValue)
         switcherRestoreEnabled = defaults.bool(forKey: Key.switcherRestoreEnabled.rawValue)
         switcherOnlyWhenNoVisibleWindows = defaults.bool(forKey: Key.switcherOnlyWhenNoVisibleWindows.rawValue)
+        windowSwitcherEnabled = defaults.bool(forKey: Key.windowSwitcherEnabled.rawValue)
+        windowSwitcherShortcut = WindowSwitcherShortcut(rawValue: defaults.string(forKey: Key.windowSwitcherShortcut.rawValue) ?? "") ?? .commandTab
+        windowSwitcherShowPreviews = defaults.bool(forKey: Key.windowSwitcherShowPreviews.rawValue)
+        windowSwitcherIncludeMinimized = defaults.bool(forKey: Key.windowSwitcherIncludeMinimized.rawValue)
+        windowSwitcherIncludeAppsWithoutWindows = defaults.bool(forKey: Key.windowSwitcherIncludeAppsWithoutWindows.rawValue)
         onChange = callback
         onChange?()
     }

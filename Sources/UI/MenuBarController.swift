@@ -55,7 +55,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
 
         menu.addItem(toggle("Dock Click to Minimize", settings.dockClickToMinimize, #selector(toggleDock)))
-        menu.addItem(toggle("Restore on ⌘⇥", settings.switcherRestoreEnabled, #selector(toggleSwitcher)))
+        menu.addItem(toggle("Window Switcher (\(settings.windowSwitcherShortcut.symbol))", settings.windowSwitcherEnabled, #selector(toggleWindowSwitcher)))
+        if !(settings.windowSwitcherEnabled && settings.windowSwitcherShortcut == .commandTab) {
+            menu.addItem(toggle("Restore on ⌘⇥", settings.switcherRestoreEnabled, #selector(toggleSwitcher)))
+        }
         menu.addItem(toggle("Windows-Style Maximize", settings.maximizeEnabled, #selector(toggleMaximize)))
         menu.addItem(.separator())
         menu.addItem(toggle("Pause All Tweaks", settings.pauseAll, #selector(togglePause)))
@@ -77,6 +80,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     @objc private func toggleDock() { settings.dockClickToMinimize.toggle() }
     @objc private func toggleSwitcher() { settings.switcherRestoreEnabled.toggle() }
+    @objc private func toggleWindowSwitcher() { settings.windowSwitcherEnabled.toggle() }
     @objc private func toggleMaximize() { settings.maximizeEnabled.toggle() }
     @objc private func togglePause() { settings.pauseAll.toggle(); refreshIcon() }
     @objc private func showSettings() { openSettings() }

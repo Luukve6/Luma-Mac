@@ -17,7 +17,8 @@ final class TweakManager: ObservableObject {
     let dock = DockClickTweak()
     let switcher = AppSwitcherTweak()
     let maximize = MaximizeTweak()
-    var tweaks: [Tweak] { [dock, switcher, maximize] }
+    let windowSwitcher = WindowSwitcherTweak()
+    var tweaks: [Tweak] { [dock, switcher, maximize, windowSwitcher] }
 
     private let settings = SettingsStore.shared
     private let permissions = PermissionMonitor.shared
@@ -32,8 +33,9 @@ final class TweakManager: ObservableObject {
         wakeToken = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            guard let self, self.maximize.isRunning else { return }
-            self.maximize.stop()
+            guard let self else { return }
+            if self.maximize.isRunning { self.maximize.stop() }
+            if self.windowSwitcher.isRunning { self.windowSwitcher.stop() }
             self.reconcile()
         }
         reconcile()
@@ -63,6 +65,7 @@ final class TweakManager: ObservableObject {
             "macOS \(info.operatingSystemVersionString)",
             "Architecture: \(AppInfo.architecture)",
             "Accessibility: \(permissions.accessibilityGranted ? "granted" : "not granted")",
+            "Screen Recording: \(permissions.screenRecordingGranted ? "granted" : "not granted")",
             "Paused: \(settings.pauseAll)",
         ]
         for tweak in tweaks {

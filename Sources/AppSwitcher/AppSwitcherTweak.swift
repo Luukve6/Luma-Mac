@@ -23,7 +23,11 @@ final class AppSwitcherTweak: Tweak {
     private var onlyWhenNoVisibleWindows = true
     private var observer: NSObjectProtocol?
 
-    func isWanted(_ s: SettingsStore) -> Bool { s.switcherRestoreEnabled }
+    /// Not needed when MacShift's own window switcher replaces ⌘⇥: it
+    /// restores exactly the window you pick.
+    func isWanted(_ s: SettingsStore) -> Bool {
+        s.switcherRestoreEnabled && !(s.windowSwitcherEnabled && s.windowSwitcherShortcut == .commandTab)
+    }
 
     func apply(_ s: SettingsStore) {
         onlyWhenNoVisibleWindows = s.switcherOnlyWhenNoVisibleWindows

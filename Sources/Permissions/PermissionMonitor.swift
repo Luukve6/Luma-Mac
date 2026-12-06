@@ -18,6 +18,8 @@ final class PermissionMonitor: ObservableObject {
     static let shared = PermissionMonitor()
 
     @Published private(set) var accessibilityGranted = AXIsProcessTrusted()
+    /// Only needed for window previews in the window switcher.
+    @Published private(set) var screenRecordingGranted = CGPreflightScreenCaptureAccess()
 
     var onChange: ((Bool) -> Void)?
 
@@ -42,6 +44,8 @@ final class PermissionMonitor: ObservableObject {
     }
 
     func refresh() {
+        let screen = CGPreflightScreenCaptureAccess()
+        if screen != screenRecordingGranted { screenRecordingGranted = screen }
         let now = AXIsProcessTrusted()
         guard now != accessibilityGranted else { return }
         accessibilityGranted = now
@@ -58,6 +62,21 @@ final class PermissionMonitor: ObservableObject {
 
     func openAccessibilitySettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    /// Adds MacShift to the Screen Recording list (system prompt, once) and
+    /// opens the pane. macOS applies a new grant after MacShift restarts.
+    func requestScreenRecording() {
+        if !CGRequestScreenCaptureAccess() {
+            openScreenRecordingSettings()
+        }
+        refresh()
+    }
+
+    func openScreenRecordingSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
             NSWorkspace.shared.open(url)
         }
     }

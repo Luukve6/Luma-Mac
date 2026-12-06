@@ -11,6 +11,7 @@ No subscriptions, no network, no telemetry, no dependencies.</p>
 |---|---|
 | **Dock click to minimize** | Clicking the Dock icon of the app you are using minimizes its *active* window (Genie effect kept). Clicking again restores the window you minimized last. |
 | **Restore on ⌘⇥** | The native app switcher stays untouched. When you switch to an app whose windows are all minimized, its most recently minimized window is restored and focused. |
+| **Window switcher** (optional) | Alt+Tab-style: ⌘⇥ (or ⌥⇥) shows a grid of window previews; release to switch to that *window*. Previews need the optional Screen Recording permission; without it, icons and titles. |
 | **Windows-style maximize** | The green button fills the screen's visible area (menu bar and Dock stay, same Space). A second click restores the original frame. ⌥-click gives native fullscreen. |
 
 Every tweak can be switched on or off on its own, and **Pause all tweaks** restores standard macOS behaviour in one click.
@@ -18,7 +19,8 @@ Every tweak can be switched on or off on its own, and **Pause all tweaks** resto
 ## Requirements
 
 - macOS 14 or later, Apple Silicon (built and tested on macOS 27.2, MacBook Air M5)
-- **Accessibility** permission (System Settings → Privacy & Security → Accessibility). No other permission is used.
+- **Accessibility** permission (System Settings → Privacy & Security → Accessibility).
+- Optional: **Screen Recording**, only for window previews in the window switcher.
 
 ## Build
 
@@ -48,6 +50,7 @@ Sources/
   Dock/              DockClickTweak + pure DockClickPlanner
   AppSwitcher/       AppSwitcherTweak + pure SwitcherRestorePlanner
   WindowManagement/  MaximizeTweak (event tap) + pure MaximizePlanner
+  WindowSwitcher/    WindowSwitcherTweak (keyboard tap), catalog, ScreenCaptureKit thumbnails, panel + pure planner
   Permissions/       PermissionMonitor (Accessibility, revocation handling)
   Settings/          SettingsStore (single source of truth, UserDefaults)
   UI/                SwiftUI settings window, menu bar
@@ -66,10 +69,11 @@ docs/                user guide
 
 ## How it works (and what it deliberately does not do)
 
-- Public APIs only: Accessibility (`AXUIElement`), `NSWorkspace` notifications, `NSEvent` global monitors, one `CGEventTap`.
+- Public APIs only: Accessibility (`AXUIElement`), `NSWorkspace` notifications, `NSEvent` global monitors, `CGEventTap`, ScreenCaptureKit.
 - No private APIs, no code injection, no root, no changes to the Dock process or its preferences, SIP and Gatekeeper untouched.
 - Event-driven: nothing polls, no timers run while idle.
 - The event tap (maximize only) listens to left mouse down/up, rejects nearly every click with a cheap window-list check, and consumes only clicks AX positively identifies as a green window button. It runs on its own thread and is removed immediately if the tweak is turned off or Accessibility is revoked. If MacShift quits or crashes, the tap disappears with the process.
+- The window switcher's keyboard tap (only when enabled) swallows ⌘⇥ / ⌥⇥ before the Dock's switcher sees it, and while the switcher is open swallows the keys it uses. When closed it ignores every key except Tab.
 
 See [docs/USER_GUIDE.md](docs/USER_GUIDE.md) for usage and [CHANGELOG.md](CHANGELOG.md) for history.
 
