@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Intentionally empty: Hardened Runtime with no exceptions.
+         Accessibility is a TCC grant, not an entitlement. No network,
+         no Apple Events, no sandbox exceptions are needed. -->
+</dict>
+</plist>
