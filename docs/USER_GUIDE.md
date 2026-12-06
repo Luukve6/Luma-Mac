@@ -33,6 +33,7 @@ Alle instellingen worden direct opgeslagen (`~/Library/Preferences/nl.macshift.a
 **⌘⇥**
 - De originele appwisselaar blijft volledig intact (⌘⇧⇥ en Q in de wisselaar werken gewoon).
 - Wissel je naar een app waarvan alle vensters geminimaliseerd zijn, dan komt het laatst geminimaliseerde venster terug met focus.
+- Heeft de app helemaal geen venster (bijv. WhatsApp na het sluiten), dan vraagt MacShift de app een venster te openen, net als een klik in het Dock. Finder is uitgezonderd.
 - Een venster dat je net via het Dock hebt geminimaliseerd, wordt niet meteen weer geopend.
 
 **Vensterwisselaar (optioneel, Switcher → Window switcher with previews)**

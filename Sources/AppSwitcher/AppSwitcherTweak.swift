@@ -79,6 +79,21 @@ final class AppSwitcherTweak: Tweak {
         let census = WindowCensus(pid: pid)
         context.visibleWindowCount = census.visible.count
         context.minimizedWindowCount = census.minimized.count
+
+        // No window at all (closed, not minimized): send the same "reopen"
+        // request a Dock click sends. Apps that still have a window (e.g. on
+        // another Space) ignore it, so nothing is duplicated.
+        // Finder is excluded: switching to it without windows is how you
+        // reach the desktop.
+        if census.visible.isEmpty, census.minimized.isEmpty, app.bundleIdentifier != "com.apple.finder",
+           let url = app.bundleURL {
+            let config = NSWorkspace.OpenConfiguration()
+            config.activates = true
+            config.addsToRecentItems = false
+            NSWorkspace.shared.openApplication(at: url, configuration: config)
+            Log.switcher.debug("⌘⇥ to \(app.bundleIdentifier ?? "?", privacy: .public): no windows, reopened")
+            return
+        }
         guard SwitcherRestorePlanner.shouldRestore(context, onlyWhenNoVisibleWindows: onlyWhenNoVisibleWindows),
               let window = WindowLedger.shared.preferredWindowToRestore(pid: pid, among: census.minimized) else {
             return

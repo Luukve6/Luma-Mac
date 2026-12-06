@@ -267,7 +267,7 @@ private struct SwitcherPane: View {
             } footer: {
                 Explanation(text: replacesCommandTab
                     ? "Not used while the window switcher replaces ⌘⇥: it brings back exactly the window you pick."
-                    : "The native app switcher is not replaced. When you switch to an app that only has minimized windows, MacShift brings back the one you minimized last and gives it focus. A window you just minimized from the Dock is never reopened.")
+                    : "The native app switcher is not replaced. When you switch to an app that only has minimized windows, MacShift brings back the one you minimized last and gives it focus. When the app has no window at all, MacShift asks it to open one, like clicking its Dock icon. A window you just minimized from the Dock is never reopened.")
             }
         }
         .onAppear { permissions.refresh() }

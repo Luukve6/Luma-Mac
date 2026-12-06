@@ -8,6 +8,9 @@
 - Many windows: previews shrink (down to 55%) so every window fits on screen without scrolling. Every preview has the same size; the selection is shown only as a blue border, so nothing moves or resizes while you press Tab.
 - Permissions pane shows the Screen Recording status; Diagnostics lists it.
 
+### Fixed
+- Native ⌘⇥ to an app that has no window at all (e.g. WhatsApp after closing its window) activated the app with nothing on screen. MacShift now sends the same reopen request as a Dock click, so the app shows its window. Finder is excluded (switching to Finder is how you reach the desktop).
+
 ### Changed
 - "App Switcher" settings pane is now "Switcher" (window switcher + native ⌘⇥ restore). ⌘⇥ restore is turned off automatically while the window switcher replaces ⌘⇥.
 
