@@ -15,27 +15,32 @@ final class SwitcherModel: ObservableObject {
     @Published var thumbnails: [CGWindowID: CGImage] = [:]
     @Published var selection = 0
     @Published var columns = 1
-    @Published var showsPreviews = true
-    /// Shrinks cells when many windows wouldn't fit on screen otherwise.
-    @Published var scale: CGFloat = 1
+    /// One size for every cell; set once per layout, never per cell.
+    @Published var metrics = SwitcherMetrics(previews: true, scale: 1)
 
     /// Set by the controller.
     var onPick: (Int) -> Void = { _ in }
     var onHover: (Int) -> Void = { _ in }
 
-    var cellSize: CGSize {
-        let base = showsPreviews ? CGSize(width: 256, height: 200) : CGSize(width: 132, height: 120)
-        // Title row and padding don't shrink; only the preview area does.
-        return CGSize(width: (base.width * scale).rounded(), height: (base.height - 50) * scale + 50)
-    }
-    var thumbSize: CGSize {
-        let base = showsPreviews ? CGSize(width: 240, height: 150) : CGSize(width: 72, height: 72)
-        return CGSize(width: (base.width * scale).rounded(), height: (base.height * scale).rounded())
-    }
     static let spacing: CGFloat = 6
     static let padding: CGFloat = 14
 
     var selectedItem: SwitcherItem? { items.indices.contains(selection) ? items[selection] : nil }
+}
+
+/// Sizes shared by every cell. Passed to cells by value, so all cells
+/// always use the same size, whichever cell is redrawn.
+struct SwitcherMetrics: Equatable {
+    let previews: Bool
+    let scale: CGFloat
+
+    /// Thumbnail area; the title row and padding don't shrink.
+    var thumbSize: CGSize {
+        let base = previews ? CGSize(width: 240, height: 150) : CGSize(width: 116, height: 72)
+        return CGSize(width: (base.width * scale).rounded(), height: (base.height * scale).rounded())
+    }
+    var cellSize: CGSize { CGSize(width: thumbSize.width + 16, height: thumbSize.height + 50) }
+    var iconSize: CGFloat { ((previews ? 88 : 64) * scale).rounded() }
 }
 
 private struct SwitcherGrid: View {
@@ -56,7 +61,7 @@ private struct SwitcherGrid: View {
                         HStack(spacing: SwitcherModel.spacing) {
                             ForEach(row, id: \.self) { index in
                                 SwitcherCell(
-                                    model: model, item: items[index], index: index,
+                                    model: model, metrics: model.metrics, item: items[index], index: index,
                                     selected: index == model.selection,
                                     thumbnail: items[index].windowID.flatMap { model.thumbnails[$0] })
                                     .id(index)
@@ -75,6 +80,7 @@ private struct SwitcherGrid: View {
 
 private struct SwitcherCell: View {
     let model: SwitcherModel
+    let metrics: SwitcherMetrics
     let item: SwitcherItem
     let index: Int
     let selected: Bool
@@ -93,36 +99,35 @@ private struct SwitcherCell: View {
                     } else if let icon = item.icon {
                         Image(nsImage: icon)
                             .resizable()
-                            .frame(width: (model.showsPreviews ? 88 : 64) * model.scale, height: (model.showsPreviews ? 88 : 64) * model.scale)
+                            .frame(width: metrics.iconSize, height: metrics.iconSize)
                             .opacity(item.kind == .window ? 1 : 0.6)
                     }
                 }
-                .frame(width: model.thumbSize.width, height: model.thumbSize.height)
+                .frame(width: metrics.thumbSize.width, height: metrics.thumbSize.height)
 
-                if model.showsPreviews, thumbnail != nil, let icon = item.icon {
+                if metrics.previews, thumbnail != nil, let icon = item.icon {
                     Image(nsImage: icon).resizable().frame(width: 36, height: 36).offset(x: 6, y: 6)
                 }
                 badge(for: item)
             }
             HStack(spacing: 4) {
-                if model.showsPreviews, let icon = item.icon {
+                if metrics.previews, let icon = item.icon {
                     Image(nsImage: icon).resizable().frame(width: 16, height: 16)
                 }
                 Text(item.displayTitle)
-                    .font(.system(size: 12, weight: selected ? .semibold : .regular))
+                    .font(.system(size: 12))
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
-            .frame(maxWidth: model.thumbSize.width)
+            .frame(maxWidth: metrics.thumbSize.width)
         }
-        .frame(width: model.cellSize.width - 12, height: model.cellSize.height - 12)
+        .frame(width: metrics.cellSize.width - 12, height: metrics.cellSize.height - 12)
         .padding(6)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(selected ? Color.accentColor.opacity(0.32) : Color.clear))
+        // Selection = a blue border only; nothing else about the cell changes.
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(selected ? Color.accentColor : Color.clear, lineWidth: 2))
+                .strokeBorder(Color(nsColor: .systemBlue), lineWidth: 3)
+                .opacity(selected ? 1 : 0))
         .contentShape(Rectangle())
         .onHover { inside in if inside { model.onHover(index) } }
         .onTapGesture { model.onPick(index) }
@@ -202,12 +207,12 @@ final class SwitcherPanel: NSPanel {
         let maxHeight = visible.height * 0.85
         // Largest scale (down to 55%) at which every window fits without
         // scrolling; past that the grid scrolls.
+        let previews = model.metrics.previews
         var scale: CGFloat = 1
         var columns = 1, rows = 1
         var cell = CGSize.zero
         while true {
-            model.scale = scale
-            cell = model.cellSize
+            cell = SwitcherMetrics(previews: previews, scale: scale).cellSize
             columns = WindowSwitcherPlanner.columns(
                 count: count, cellWidth: cell.width + spacing, availableWidth: visible.width * 0.9 - 2 * padding + spacing)
             rows = (count + columns - 1) / columns
@@ -215,7 +220,9 @@ final class SwitcherPanel: NSPanel {
             if needed <= maxHeight || scale <= 0.55 { break }
             scale -= 0.05
         }
-        model.columns = columns
+        let metrics = SwitcherMetrics(previews: previews, scale: scale)
+        if metrics != model.metrics { model.metrics = metrics }
+        if columns != model.columns { model.columns = columns }
         let width = CGFloat(columns) * cell.width + CGFloat(columns - 1) * spacing + 2 * padding
         let height = min(CGFloat(rows) * cell.height + CGFloat(rows - 1) * spacing + 2 * padding, maxHeight)
         let frame = NSRect(x: (visible.midX - width / 2).rounded(), y: (visible.midY - height / 2).rounded(),

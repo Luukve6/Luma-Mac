@@ -235,8 +235,7 @@ final class WindowSwitcherController {
         let onScreen = WindowCatalog.onScreenWindows(apps: apps)
         let frontPid = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let previews = showsPreviews && ThumbnailProvider.hasPermission
-        model.showsPreviews = previews
-        model.scale = 1   // captures at full size; the panel may draw them smaller
+        model.metrics = SwitcherMetrics(previews: previews, scale: 1)
         model.thumbnails = [:]
         model.items = onScreen
         model.selection = WindowSwitcherPlanner.initialIndex(
@@ -247,7 +246,7 @@ final class WindowSwitcherController {
         // Previews start immediately so they're ready when the panel shows.
         if previews {
             let scale = (NSScreen.screens.map(\.backingScaleFactor).max() ?? 2)
-            thumbnails.maxPointSize = model.thumbSize
+            thumbnails.maxPointSize = model.metrics.thumbSize   // full size; may be drawn smaller
             thumbnails.capture(windowIDs: onScreen.compactMap(\.windowID), scale: scale) { [weak self] id, image in
                 guard let self, self.isOpen, self.generation == current else { return }
                 self.model.thumbnails[id] = image
