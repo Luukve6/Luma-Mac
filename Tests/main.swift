@@ -1,0 +1,94 @@
+//
+//  main.swift (logic tests)
+//  MacShift
+//
+//  Dependency-free test runner for the pure decision logic. Built and run
+//  by `./build.sh test` (XCTest is not required, so the Command Line Tools
+//  are enough). Exit code is non-zero on any failure.
+//
+
+import Foundation
+import CoreGraphics
+
+var failures = 0
+var passes = 0
+
+func expect(_ condition: @autoclosure () -> Bool, _ name: String, line: Int = #line) {
+    if condition() { passes += 1 } else { failures += 1; print("FAIL [\(line)] \(name)") }
+}
+
+// MARK: Dock click planner
+
+func snap(front: Bool, hidden: Bool = false, visible: Int, minimized: Int) -> DockClickSnapshot {
+    DockClickSnapshot(isFrontmost: front, isHidden: hidden, visibleWindowCount: visible, minimizedWindowCount: minimized)
+}
+
+expect(DockClickPlanner.decide(snap(front: true, visible: 1, minimized: 0), minimizeEnabled: true, restoreEnabled: true) == .minimizeAfterMouseUp,
+       "active app with a visible window is minimized")
+expect(DockClickPlanner.decide(snap(front: false, visible: 1, minimized: 0), minimizeEnabled: true, restoreEnabled: true) == .none,
+       "inactive app with visible windows is only activated by macOS")
+expect(DockClickPlanner.decide(snap(front: true, visible: 0, minimized: 1), minimizeEnabled: true, restoreEnabled: true) == .restoreNow,
+       "second click restores the minimized window")
+expect(DockClickPlanner.decide(snap(front: false, visible: 0, minimized: 2), minimizeEnabled: true, restoreEnabled: true) == .restoreNow,
+       "inactive app with only minimized windows restores one")
+expect(DockClickPlanner.decide(snap(front: true, visible: 0, minimized: 1), minimizeEnabled: true, restoreEnabled: false) == .none,
+       "restore disabled leaves macOS behaviour")
+expect(DockClickPlanner.decide(snap(front: true, visible: 1, minimized: 0), minimizeEnabled: false, restoreEnabled: true) == .none,
+       "minimize disabled leaves macOS behaviour")
+expect(DockClickPlanner.decide(snap(front: true, hidden: true, visible: 0, minimized: 0), minimizeEnabled: true, restoreEnabled: true) == .none,
+       "hidden app is unhidden by the Dock itself")
+expect(DockClickPlanner.decide(snap(front: true, visible: 0, minimized: 0), minimizeEnabled: true, restoreEnabled: true) == .none,
+       "app without windows: Dock/app reopen handles it")
+expect(DockClickPlanner.decide(snap(front: true, visible: 1, minimized: 3), minimizeEnabled: true, restoreEnabled: true) == .minimizeAfterMouseUp,
+       "multi-window: a visible window wins over restoring")
+expect(DockClickPlanner.isPlainClick(distance: 2, duration: 0.15), "short click counts")
+expect(!DockClickPlanner.isPlainClick(distance: 40, duration: 0.2), "drag is not a click")
+expect(!DockClickPlanner.isPlainClick(distance: 0, duration: 1.2), "long press (Dock menu) is not a click")
+
+// MARK: App switcher planner
+
+func ctx(cmd: Bool = false, flags: Double = 0.1, mouse: Double = 5, dock: Bool = false, visible: Int = 0, minimized: Int = 1) -> ActivationContext {
+    ActivationContext(commandHeld: cmd, secondsSinceFlagsChanged: flags, secondsSinceMouseDown: mouse,
+                      recentDockInteraction: dock, visibleWindowCount: visible, minimizedWindowCount: minimized)
+}
+
+expect(SwitcherRestorePlanner.shouldRestore(ctx(), onlyWhenNoVisibleWindows: true), "⌘⇥ to app with only minimized windows restores")
+expect(SwitcherRestorePlanner.shouldRestore(ctx(cmd: true, flags: 3), onlyWhenNoVisibleWindows: true), "⌘ still held counts as switcher")
+expect(!SwitcherRestorePlanner.shouldRestore(ctx(dock: true), onlyWhenNoVisibleWindows: true), "never undo a Dock action")
+expect(!SwitcherRestorePlanner.shouldRestore(ctx(flags: 0.3, mouse: 0.1), onlyWhenNoVisibleWindows: true), "mouse activation is not ⌘⇥")
+expect(!SwitcherRestorePlanner.shouldRestore(ctx(flags: 4), onlyWhenNoVisibleWindows: true), "Spotlight/Finder launch is not ⌘⇥")
+expect(!SwitcherRestorePlanner.shouldRestore(ctx(visible: 1), onlyWhenNoVisibleWindows: true), "visible window present → nothing")
+expect(SwitcherRestorePlanner.shouldRestore(ctx(visible: 1), onlyWhenNoVisibleWindows: false), "option off → restore anyway")
+expect(!SwitcherRestorePlanner.shouldRestore(ctx(minimized: 0), onlyWhenNoVisibleWindows: true), "nothing minimized → nothing")
+
+// MARK: Maximize planner
+
+let visibleFrame = CGRect(x: 0, y: 38, width: 1470, height: 880)
+let small = CGRect(x: 200, y: 200, width: 800, height: 500)
+expect(MaximizePlanner.decide(current: small, target: visibleFrame, saved: nil, restoreOnSecondClick: true) == .maximize(to: visibleFrame),
+       "normal window maximizes to visible frame")
+expect(MaximizePlanner.decide(current: visibleFrame, target: visibleFrame, saved: small, restoreOnSecondClick: true) == .restore(to: small),
+       "maximized window restores saved frame")
+expect(MaximizePlanner.decide(current: visibleFrame.insetBy(dx: 4, dy: 6), target: visibleFrame, saved: small, restoreOnSecondClick: true) == .restore(to: small),
+       "size-increment rounding still counts as maximized")
+expect(MaximizePlanner.decide(current: visibleFrame, target: visibleFrame, saved: small, restoreOnSecondClick: false) == .none,
+       "restore disabled → second click does nothing")
+if case .restore(let f) = MaximizePlanner.decide(current: visibleFrame, target: visibleFrame, saved: nil, restoreOnSecondClick: true) {
+    expect(visibleFrame.contains(f) && f.width < visibleFrame.width, "unknown original → centred default frame")
+} else { expect(false, "unknown original → restore") }
+expect(MaximizePlanner.isInTrafficLightRegion(CGPoint(x: 260, y: 214), windowFrame: small), "point near top-left is candidate")
+expect(!MaximizePlanner.isInTrafficLightRegion(CGPoint(x: 600, y: 400), windowFrame: small), "point in content is not candidate")
+
+// MARK: Geometry
+
+let primaryHeight: CGFloat = 956
+let appKit = CGRect(x: 0, y: 0, width: 1470, height: 918)   // visible frame above a bottom Dock
+let ax = ScreenGeometry.axRect(fromAppKit: appKit, primaryHeight: primaryHeight)
+expect(ax == CGRect(x: 0, y: 38, width: 1470, height: 918), "AppKit→AX flip (menu bar on top)")
+expect(ScreenGeometry.appKitRect(fromAX: ax, primaryHeight: primaryHeight) == appKit, "flip round-trips")
+let secondary = CGRect(x: 1470, y: -200, width: 1920, height: 1080)  // external display, lower
+expect(ScreenGeometry.axRect(fromAppKit: secondary, primaryHeight: primaryHeight).minY == primaryHeight - secondary.maxY,
+       "secondary display flip uses primary height")
+
+print("\(passes) passed, \(failures) failed")
+exit(failures == 0 ? 0 : 1)

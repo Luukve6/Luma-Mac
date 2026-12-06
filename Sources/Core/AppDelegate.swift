@@ -1,0 +1,81 @@
+//
+//  AppDelegate.swift
+//  MacShift
+//
+//  One process, menu-bar agent (LSUIElement). Opening MacShift again from
+//  /Applications or Spotlight always brings up Settings — even when the
+//  menu bar icon is hidden — so the app can always be configured and quit.
+//
+
+import AppKit
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    static let showSettingsNotification = Notification.Name("nl.macshift.app.showSettings")
+
+    private let settingsWindow = SettingsWindowController()
+    private let menuBar = MenuBarController()
+    private var launchedAsLoginItem = false
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        if let event = NSAppleEventManager.shared().currentAppleEvent,
+           event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem {
+            launchedAsLoginItem = true
+        }
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // Single instance: hand over to the running copy and quit.
+        let me = NSRunningApplication.current
+        if let bundleID = Bundle.main.bundleIdentifier,
+           NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+               .contains(where: { $0.processIdentifier != me.processIdentifier && !$0.isTerminated }) {
+            DistributedNotificationCenter.default().postNotificationName(
+                Self.showSettingsNotification, object: nil, userInfo: nil, deliverImmediately: true)
+            NSApp.terminate(nil)
+            return
+        }
+
+        NSApp.setActivationPolicy(.accessory)
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(showSettingsFromOtherInstance),
+            name: Self.showSettingsNotification, object: nil, suspensionBehavior: .deliverImmediately)
+
+        let settings = SettingsStore.shared
+        menuBar.openSettings = { [weak self] in self?.settingsWindow.show() }
+        TweakManager.shared.start()
+        // Settings changes also refresh the menu bar icon.
+        let reconcile = settings.onChange
+        settings.onChange = { [weak self] in
+            reconcile?()
+            self?.menuBar.update()
+        }
+        menuBar.update()
+
+        let firstLaunch = !settings.hasCompletedFirstLaunch
+        settings.hasCompletedFirstLaunch = true
+        if firstLaunch || !PermissionMonitor.shared.accessibilityGranted {
+            settingsWindow.show(pane: .permissions)
+            if firstLaunch, !PermissionMonitor.shared.accessibilityGranted {
+                PermissionMonitor.shared.requestAccessibility()
+            }
+        } else if !launchedAsLoginItem {
+            settingsWindow.show()
+        }
+    }
+
+    /// Reopening the app (Finder, Spotlight, Dock) always shows Settings.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        settingsWindow.show()
+        return false
+    }
+
+    @objc private func showSettingsFromOtherInstance() {
+        settingsWindow.show()
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        TweakManager.shared.stopAll()
+    }
+}
