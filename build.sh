@@ -46,6 +46,8 @@ tests() {
         Sources/Dock/DockClickPlanner.swift \
         Sources/AppSwitcher/SwitcherRestorePlanner.swift \
         Sources/WindowManagement/MaximizePlanner.swift \
+        Sources/WindowManagement/WindowAnimator.swift \
+        Sources/Utilities/AX.swift \
         Tests/main.swift
     "$BUILD/LogicTests"
 }

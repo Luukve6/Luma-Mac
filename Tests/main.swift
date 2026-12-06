@@ -86,6 +86,15 @@ if case .restore(let f) = MaximizePlanner.decide(current: visibleFrame, target: 
 expect(MaximizePlanner.isInTrafficLightRegion(CGPoint(x: 260, y: 214), windowFrame: small), "point near top-left is candidate")
 expect(!MaximizePlanner.isInTrafficLightRegion(CGPoint(x: 600, y: 400), windowFrame: small), "point in content is not candidate")
 
+// MARK: Animation
+
+expect(WindowAnimator.easeOut(0) == 0 && WindowAnimator.easeOut(1) == 1, "ease-out starts at 0 and ends at 1")
+expect(WindowAnimator.easeOut(0.5) > 0.5, "ease-out is ahead of linear halfway")
+expect(WindowAnimator.interpolate(small, visibleFrame, 0) == small, "interpolation starts at the original frame")
+expect(WindowAnimator.interpolate(small, visibleFrame, 1) == visibleFrame, "interpolation ends at the target frame")
+let mid = WindowAnimator.interpolate(small, visibleFrame, 0.5)
+expect(mid.width > small.width && mid.width < visibleFrame.width, "halfway frame is in between")
+
 // MARK: Geometry
 
 let primaryHeight: CGFloat = 956

@@ -29,6 +29,7 @@ final class SettingsStore: ObservableObject {
         case maximizeEnabled
         case maximizeRestoreOnSecondClick
         case maximizeOptionForFullscreen
+        case maximizeAnimate
         case switcherRestoreEnabled
         case switcherOnlyWhenNoVisibleWindows
         case hasCompletedFirstLaunch
@@ -49,6 +50,7 @@ final class SettingsStore: ObservableObject {
     @Published var maximizeEnabled: Bool { didSet { store(.maximizeEnabled, maximizeEnabled) } }
     @Published var maximizeRestoreOnSecondClick: Bool { didSet { store(.maximizeRestoreOnSecondClick, maximizeRestoreOnSecondClick) } }
     @Published var maximizeOptionForFullscreen: Bool { didSet { store(.maximizeOptionForFullscreen, maximizeOptionForFullscreen) } }
+    @Published var maximizeAnimate: Bool { didSet { store(.maximizeAnimate, maximizeAnimate) } }
 
     @Published var switcherRestoreEnabled: Bool { didSet { store(.switcherRestoreEnabled, switcherRestoreEnabled) } }
     @Published var switcherOnlyWhenNoVisibleWindows: Bool { didSet { store(.switcherOnlyWhenNoVisibleWindows, switcherOnlyWhenNoVisibleWindows) } }
@@ -67,6 +69,7 @@ final class SettingsStore: ObservableObject {
         Key.maximizeEnabled.rawValue: true,
         Key.maximizeRestoreOnSecondClick.rawValue: true,
         Key.maximizeOptionForFullscreen.rawValue: true,
+        Key.maximizeAnimate.rawValue: true,
         Key.switcherRestoreEnabled.rawValue: true,
         Key.switcherOnlyWhenNoVisibleWindows.rawValue: true,
     ]
@@ -82,6 +85,7 @@ final class SettingsStore: ObservableObject {
         maximizeEnabled = defaults.bool(forKey: Key.maximizeEnabled.rawValue)
         maximizeRestoreOnSecondClick = defaults.bool(forKey: Key.maximizeRestoreOnSecondClick.rawValue)
         maximizeOptionForFullscreen = defaults.bool(forKey: Key.maximizeOptionForFullscreen.rawValue)
+        maximizeAnimate = defaults.bool(forKey: Key.maximizeAnimate.rawValue)
         switcherRestoreEnabled = defaults.bool(forKey: Key.switcherRestoreEnabled.rawValue)
         switcherOnlyWhenNoVisibleWindows = defaults.bool(forKey: Key.switcherOnlyWhenNoVisibleWindows.rawValue)
     }
@@ -107,6 +111,7 @@ final class SettingsStore: ObservableObject {
         maximizeEnabled = defaults.bool(forKey: Key.maximizeEnabled.rawValue)
         maximizeRestoreOnSecondClick = defaults.bool(forKey: Key.maximizeRestoreOnSecondClick.rawValue)
         maximizeOptionForFullscreen = defaults.bool(forKey: Key.maximizeOptionForFullscreen.rawValue)
+        maximizeAnimate = defaults.bool(forKey: Key.maximizeAnimate.rawValue)
         switcherRestoreEnabled = defaults.bool(forKey: Key.switcherRestoreEnabled.rawValue)
         switcherOnlyWhenNoVisibleWindows = defaults.bool(forKey: Key.switcherOnlyWhenNoVisibleWindows.rawValue)
         onChange = callback

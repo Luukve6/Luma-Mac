@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 — 2026-12-06
+
+### Added
+- Animated maximize and restore: the window visibly grows to fill the screen and shrinks back (~0.2 s, ease-out). New setting **Windows → Animate resizing** (on by default).
+- Respects **Reduce motion** in Accessibility settings, and skips straight to the end for apps that resize too slowly to animate smoothly.
+
 ## 1.0.0 — 2026-12-06
 
 First release of MacShift as an independent project.

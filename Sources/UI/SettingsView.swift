@@ -206,10 +206,12 @@ private struct WindowsPane: View {
                 Toggle("Windows-style maximize", isOn: $settings.maximizeEnabled)
                 Toggle("Restore original window size on second click", isOn: $settings.maximizeRestoreOnSecondClick)
                     .disabled(!settings.maximizeEnabled)
+                Toggle("Animate resizing", isOn: $settings.maximizeAnimate)
+                    .disabled(!settings.maximizeEnabled)
                 Toggle("Option-click for native fullscreen", isOn: $settings.maximizeOptionForFullscreen)
                     .disabled(!settings.maximizeEnabled)
             } footer: {
-                Explanation(text: "The green button fills the screen while keeping the menu bar and Dock visible, in the same Space. Hovering the green button still shows the macOS tiling menu. Windows that can't be resized keep their standard behaviour.")
+                Explanation(text: "The green button fills the screen while keeping the menu bar and Dock visible, in the same Space. Hovering the green button still shows the macOS tiling menu. Windows that can't be resized keep their standard behaviour. Animation is skipped when \"Reduce motion\" is on in Accessibility settings, and for apps that resize too slowly to animate smoothly.")
             }
         }
     }

@@ -28,6 +28,8 @@ final class MaximizeTweak: Tweak {
     var isRunning: Bool { interceptor != nil }
 
     private var restoreOnSecondClick = true
+    private var animate = true
+    private let animator = WindowAnimator()
     private var interceptor: GreenButtonInterceptor?
     private var savedFrames: [WindowKey: CGRect] = [:]
     private var terminationObserver: NSObjectProtocol?
@@ -37,6 +39,7 @@ final class MaximizeTweak: Tweak {
 
     func apply(_ s: SettingsStore) {
         restoreOnSecondClick = s.maximizeRestoreOnSecondClick
+        animate = s.maximizeAnimate
         config.optionForFullscreen = s.maximizeOptionForFullscreen
     }
 
@@ -83,25 +86,15 @@ final class MaximizeTweak: Tweak {
         case .maximize(let frame):
             savedFrames[key] = current
             if savedFrames.count > 256 { savedFrames.remove(at: savedFrames.startIndex) }
-            setFrame(window, frame)
+            animator.move(window, from: current, to: frame, animated: animate)
             Log.window.debug("maximized \(String(describing: current), privacy: .public) → \(String(describing: frame), privacy: .public)")
         case .restore(let frame):
             savedFrames[key] = nil
-            setFrame(window, frame)
+            animator.move(window, from: current, to: frame, animated: animate)
             Log.window.debug("restored → \(String(describing: frame), privacy: .public)")
         case .none:
             break
         }
-    }
-
-    private func setFrame(_ window: AXUIElement, _ frame: CGRect) {
-        // Position → size → position: moving first lets the size fit on the
-        // destination screen; the final move corrects any clamping an app
-        // applied while resizing (minimum/maximum sizes are respected by the
-        // app itself, which simply refuses sizes outside its limits).
-        AX.setPosition(window, frame.origin)
-        AX.setSize(window, frame.size)
-        AX.setPosition(window, frame.origin)
     }
 
     var rememberedWindowCount: Int { savedFrames.count }

@@ -14,7 +14,7 @@
 |---|---|---|
 | General | Launch at login, Show menu bar icon, Pause all tweaks, Reset Settings, Quit | uit / aan / uit |
 | Dock | Click active app to minimize · When clicked (minimize active window / hide app) · Restore minimized window on click | aan · minimize · aan |
-| Windows | Windows-style maximize · Restore original size on second click · Option-click for native fullscreen | aan · aan · aan |
+| Windows | Windows-style maximize · Restore original size on second click · Animate resizing · Option-click for native fullscreen | aan · aan · aan · aan |
 | App Switcher | Restore minimized windows on ⌘⇥ · Only when no visible windows remain | aan · aan |
 | Permissions | Status van Toegankelijkheid + snelkoppelingen | — |
 | About | Versie, Apple Silicon-status, licenties, lokale diagnostiek | — |
@@ -35,7 +35,7 @@ Alle instellingen worden direct opgeslagen (`~/Library/Preferences/nl.macshift.a
 - Een venster dat je net via het Dock hebt geminimaliseerd, wordt niet meteen weer geopend.
 
 **Groene knop**
-- Klik → venster vult het scherm tussen menubalk en Dock (zelfde Space, geen fullscreen).
+- Klik → venster groeit met een korte animatie tot het scherm tussen menubalk en Dock gevuld is (zelfde Space, geen fullscreen). De animatie kan uit via Windows → Animate resizing en wordt overgeslagen bij "Verminder beweging".
 - Nogmaals klikken → oorspronkelijke positie en grootte.
 - ⌥-klik → originele macOS-fullscreen.
 - Met de muis boven de groene knop blijven → het native tegelmenu verschijnt zoals altijd.
