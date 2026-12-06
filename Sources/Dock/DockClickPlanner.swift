@@ -26,12 +26,18 @@ struct DockClickSnapshot: Equatable {
     var isHidden: Bool
     var visibleWindowCount: Int
     var minimizedWindowCount: Int
+    /// MacShift minimized a window of this app from the Dock and the app has
+    /// stayed frontmost since, with that window still minimized.
+    var canUndoLastMinimize: Bool = false
 }
 
 enum DockClickPlanner {
     static func decide(_ s: DockClickSnapshot, minimizeEnabled: Bool, restoreEnabled: Bool) -> DockClickDecision {
         // A hidden app is un-hidden by the Dock itself; don't interfere.
         if s.isHidden { return .none }
+        // Second click after a Dock minimize: bring that window back, even if
+        // the app still shows other windows (toggle, like the taskbar).
+        if s.canUndoLastMinimize { return restoreEnabled ? .restoreNow : .none }
         if s.visibleWindowCount == 0 {
             return (restoreEnabled && s.minimizedWindowCount > 0) ? .restoreNow : .none
         }

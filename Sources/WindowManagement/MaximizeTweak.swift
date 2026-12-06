@@ -146,6 +146,11 @@ final class GreenButtonInterceptor {
     private var swallowNextUp = false
     private var stripOptionOnNextUp = false
     private let ownPid = getpid()
+    private let systemWide: AXUIElement = {
+        let element = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(element, 0.1)
+        return element
+    }()
 
     init(config: InterceptorConfig, onMaximize: @escaping (AXUIElement) -> Void) {
         self.config = config
@@ -254,20 +259,28 @@ final class GreenButtonInterceptor {
     /// standard window under `point` (Quartz coordinates), or returns nil.
     private func greenButton(at point: CGPoint) -> Hit? {
         // 1. Cheap pre-filter on the window server's list: is the topmost
-        //    window here a normal (layer 0) window, clicked near its corner?
+        //    normal (layer 0) window here clicked near its top-left corner?
         guard let pid = Self.ownerOfNormalWindowCorner(at: point), pid != ownPid else { return nil }
 
-        // 2. Ask that app (only that app) what is under the pointer.
-        let appElement = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(appElement, 0.1)
+        // 2. Ask Accessibility what is really under the pointer. The
+        //    system-wide hit test respects everything drawn on top (menus,
+        //    notifications, Dock tiles, popovers), so a click on any of those
+        //    never resolves to a window button.
         var hit: AXUIElement?
-        guard AXUIElementCopyElementAtPosition(appElement, Float(point.x), Float(point.y), &hit) == .success,
-              let button = hit else { return nil }
+        guard AXUIElementCopyElementAtPosition(systemWide, Float(point.x), Float(point.y), &hit) == .success,
+              let button = hit else { Log.window.debug("tap: AX hit test failed"); return nil }
         AXUIElementSetMessagingTimeout(button, 0.1)
+        guard AX.pid(of: button) == pid else {
+            Log.window.debug("tap: element under pointer belongs to another process")
+            return nil
+        }
 
         let subrole = AX.string(button, kAXSubroleAttribute)
         let isFullScreen = subrole == kAXFullScreenButtonSubrole as String
-        guard isFullScreen || subrole == kAXZoomButtonSubrole as String else { return nil }
+        guard isFullScreen || subrole == kAXZoomButtonSubrole as String else {
+            Log.window.debug("tap: corner click on \(AX.string(button, kAXRoleAttribute) ?? "?", privacy: .public)/\(subrole ?? "-", privacy: .public)")
+            return nil
+        }
         guard let window = AX.element(button, kAXWindowAttribute) ?? AX.element(button, kAXParentAttribute) else { return nil }
         AXUIElementSetMessagingTimeout(window, 0.1)
 
@@ -276,10 +289,18 @@ final class GreenButtonInterceptor {
         guard AX.string(window, kAXSubroleAttribute) == kAXStandardWindowSubrole as String,
               AX.bool(window, "AXFullScreen") != true,
               AX.isSettable(window, kAXSizeAttribute),
-              AX.isSettable(window, kAXPositionAttribute) else { return nil }
+              AX.isSettable(window, kAXPositionAttribute) else {
+            Log.window.debug("tap: green button on unsupported window")
+            return nil
+        }
         return Hit(window: window, isFullScreenButton: isFullScreen)
     }
 
+    /// Owner of the frontmost layer-0 window containing `point`, if the point
+    /// is in that window's traffic-light corner. Windows on other layers are
+    /// skipped: the Dock, screenshot and notch utilities keep transparent
+    /// full-screen windows above everything. What is really on top is decided
+    /// afterwards by the AX hit test.
     private static func ownerOfNormalWindowCorner(at point: CGPoint) -> pid_t? {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
                 as? [[String: Any]] else { return nil }
@@ -289,8 +310,7 @@ final class GreenButtonInterceptor {
                   bounds.contains(point) else { continue }
             let layer = info[kCGWindowLayer as String] as? Int ?? -1
             let alpha = info[kCGWindowAlpha as String] as? Double ?? 1
-            if alpha == 0 { continue }          // invisible helper windows
-            guard layer == 0 else { return nil } // menus, Dock, panels on top
+            guard layer == 0, alpha > 0 else { continue }
             guard MaximizePlanner.isInTrafficLightRegion(point, windowFrame: bounds) else { return nil }
             return (info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value
         }

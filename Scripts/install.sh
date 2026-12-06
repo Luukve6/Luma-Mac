@@ -2,7 +2,7 @@
 #
 # Installs build/MacShift.app into /Applications.
 #  1. quits conflicting WinDock / Click2Minimize / older MacShift processes
-#  2. moves existing copies of those apps to ~/MacShift-backup/<timestamp>/
+#  2. moves WinDock / Click2Minimize to ~/MacShift-backup/<timestamp>/
 #  3. copies the new build to /Applications and launches it
 #
 set -euo pipefail
@@ -22,7 +22,8 @@ for name in WinDock Click2Minimize MacShift; do
     fi
 done
 
-for app in "/Applications/WinDock.app" "/Applications/Click2Minimize.app" "/Applications/MacShift.app"; do
+# Third-party apps are kept as a backup; an older MacShift is simply replaced.
+for app in "/Applications/WinDock.app" "/Applications/Click2Minimize.app"; do
     if [ -d "$app" ]; then
         mkdir -p "$BACKUP"
         echo "Backing up $app → $BACKUP/"
@@ -30,6 +31,7 @@ for app in "/Applications/WinDock.app" "/Applications/Click2Minimize.app" "/Appl
     fi
 done
 
+rm -rf "/Applications/MacShift.app"
 ditto "$SRC" "/Applications/MacShift.app"
 echo "Installed /Applications/MacShift.app"
 open "/Applications/MacShift.app"

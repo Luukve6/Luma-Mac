@@ -41,14 +41,19 @@ expect(DockClickPlanner.decide(snap(front: true, visible: 0, minimized: 0), mini
        "app without windows: Dock/app reopen handles it")
 expect(DockClickPlanner.decide(snap(front: true, visible: 1, minimized: 3), minimizeEnabled: true, restoreEnabled: true) == .minimizeAfterMouseUp,
        "multi-window: a visible window wins over restoring")
+var undo = snap(front: true, visible: 1, minimized: 1); undo.canUndoLastMinimize = true
+expect(DockClickPlanner.decide(undo, minimizeEnabled: true, restoreEnabled: true) == .restoreNow,
+       "multi-window: second click restores the window just minimized")
+expect(DockClickPlanner.decide(undo, minimizeEnabled: true, restoreEnabled: false) == .none,
+       "multi-window undo respects the restore setting")
 expect(DockClickPlanner.isPlainClick(distance: 2, duration: 0.15), "short click counts")
 expect(!DockClickPlanner.isPlainClick(distance: 40, duration: 0.2), "drag is not a click")
 expect(!DockClickPlanner.isPlainClick(distance: 0, duration: 1.2), "long press (Dock menu) is not a click")
 
 // MARK: App switcher planner
 
-func ctx(cmd: Bool = false, flags: Double = 0.1, mouse: Double = 5, dock: Bool = false, visible: Int = 0, minimized: Int = 1) -> ActivationContext {
-    ActivationContext(commandHeld: cmd, secondsSinceFlagsChanged: flags, secondsSinceMouseDown: mouse,
+func ctx(cmd: Bool = false, flags: Double = 0.1, mouse: Double = 5, key: Double = 0.4, dock: Bool = false, visible: Int = 0, minimized: Int = 1) -> ActivationContext {
+    ActivationContext(commandHeld: cmd, secondsSinceFlagsChanged: flags, secondsSinceMouseDown: mouse, secondsSinceKeyDown: key,
                       recentDockInteraction: dock, visibleWindowCount: visible, minimizedWindowCount: minimized)
 }
 
@@ -56,7 +61,9 @@ expect(SwitcherRestorePlanner.shouldRestore(ctx(), onlyWhenNoVisibleWindows: tru
 expect(SwitcherRestorePlanner.shouldRestore(ctx(cmd: true, flags: 3), onlyWhenNoVisibleWindows: true), "⌘ still held counts as switcher")
 expect(!SwitcherRestorePlanner.shouldRestore(ctx(dock: true), onlyWhenNoVisibleWindows: true), "never undo a Dock action")
 expect(!SwitcherRestorePlanner.shouldRestore(ctx(flags: 0.3, mouse: 0.1), onlyWhenNoVisibleWindows: true), "mouse activation is not ⌘⇥")
-expect(!SwitcherRestorePlanner.shouldRestore(ctx(flags: 4), onlyWhenNoVisibleWindows: true), "Spotlight/Finder launch is not ⌘⇥")
+expect(!SwitcherRestorePlanner.shouldRestore(ctx(flags: 4, key: 5), onlyWhenNoVisibleWindows: true), "Finder launch is not ⌘⇥")
+expect(SwitcherRestorePlanner.shouldRestore(ctx(flags: 0.85, key: 1.2), onlyWhenNoVisibleWindows: true), "slow activation (0.85 s, measured) still counts")
+expect(!SwitcherRestorePlanner.shouldRestore(ctx(flags: 1.0, key: 0.2), onlyWhenNoVisibleWindows: true), "Spotlight: Return typed after ⌘ release is not ⌘⇥")
 expect(!SwitcherRestorePlanner.shouldRestore(ctx(visible: 1), onlyWhenNoVisibleWindows: true), "visible window present → nothing")
 expect(SwitcherRestorePlanner.shouldRestore(ctx(visible: 1), onlyWhenNoVisibleWindows: false), "option off → restore anyway")
 expect(!SwitcherRestorePlanner.shouldRestore(ctx(minimized: 0), onlyWhenNoVisibleWindows: true), "nothing minimized → nothing")

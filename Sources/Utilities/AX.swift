@@ -159,11 +159,14 @@ struct WindowCensus {
     var minimized: [AXUIElement] = []
 
     init(pid: pid_t) {
-        for window in AX.windows(of: pid) where AX.isUserWindow(window) {
+        for window in AX.windows(of: pid) {
             switch AX.isMinimized(window) {
+            // Anything minimized is by definition a user window. (Observed on
+            // macOS 27: minimized windows report subrole AXDialog instead of
+            // AXStandardWindow, so the subrole filter must not apply here.)
             case true?: minimized.append(window)
-            case false?: visible.append(window)
-            case nil: continue
+            case false? where AX.isUserWindow(window): visible.append(window)
+            default: continue
             }
         }
     }

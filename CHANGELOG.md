@@ -15,6 +15,13 @@ First release of MacShift as an independent project.
 - App icon generated locally (`Scripts/make_icon.swift`).
 - Reproducible `build.sh` (Command Line Tools only), logic test runner, `Scripts/install.sh`.
 
+### Fixed during live testing on macOS 27.2
+- Green button: the Dock, the screenshot service and notch utilities keep transparent full-screen windows above all apps. The pre-filter now looks for the frontmost *normal* window and lets the system-wide AX hit test decide what is really under the pointer.
+- Minimized windows report subrole `AXDialog` on macOS 27, so they were not counted as minimized. Any minimized window now counts.
+- Multi-window Dock toggle: the second click restores the window MacShift just minimized instead of minimizing the next one.
+- ⌘⇥ detection: the activation notification arrives ~0.8 s after ⌘ is released; the window is now 1.5 s, with the extra requirement that no key was typed after ⌘ was released (excludes Spotlight).
+- Builds are signed with a stable local identity, so the Accessibility grant survives rebuilds.
+
 ### Changed compared to WinDock 1.1.0
 - Dock minimize acts after mouse-up (WinDock: 0.15 s after mouse-down). The Dock sends its reopen event on mouse-up; minimizing earlier let AppKit restore the window again immediately.
 - Restores happen at mouse-down, so the app's own reopen handling does not restore a second window.

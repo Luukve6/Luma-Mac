@@ -15,6 +15,8 @@ struct ActivationContext: Equatable {
     var secondsSinceFlagsChanged: Double
     /// Seconds since the last left mouse-down anywhere.
     var secondsSinceMouseDown: Double
+    /// Seconds since the last key press (any key).
+    var secondsSinceKeyDown: Double
     /// Whether MacShift's Dock tweak touched this app very recently.
     var recentDockInteraction: Bool
     var visibleWindowCount: Int
@@ -23,16 +25,20 @@ struct ActivationContext: Equatable {
 
 enum SwitcherRestorePlanner {
     /// How recently ⌘ must have been released for an activation to count as
-    /// coming from the app switcher. The switcher activates on ⌘ release.
-    static let keyboardWindow: Double = 0.6
+    /// coming from the app switcher. The switcher activates on ⌘ release;
+    /// measured on macOS 27 the activation notification arrives ~0.8 s later.
+    static let keyboardWindow: Double = 1.5
 
     /// Whether the activation was caused by the ⌘⇥ switcher rather than a
     /// mouse click (Dock, window) or a launch from Spotlight/Finder. Uses the
     /// system's own input timestamps, so no keyboard monitoring is needed.
     static func isSwitcherActivation(_ c: ActivationContext) -> Bool {
         if c.commandHeld { return true }
+        // ⌘ released recently, and nothing typed or clicked since — the last
+        // key press was ⇥ while ⌘ was down (Spotlight's Return comes after).
         return c.secondsSinceFlagsChanged <= keyboardWindow
             && c.secondsSinceFlagsChanged < c.secondsSinceMouseDown
+            && c.secondsSinceFlagsChanged <= c.secondsSinceKeyDown
     }
 
     static func shouldRestore(_ c: ActivationContext, onlyWhenNoVisibleWindows: Bool) -> Bool {

@@ -61,11 +61,15 @@ final class AppSwitcherTweak: Tweak {
             commandHeld: flags.contains(.maskCommand),
             secondsSinceFlagsChanged: CGEventSource.secondsSinceLastEventType(state, eventType: .flagsChanged),
             secondsSinceMouseDown: CGEventSource.secondsSinceLastEventType(state, eventType: .leftMouseDown),
+            secondsSinceKeyDown: CGEventSource.secondsSinceLastEventType(state, eventType: .keyDown),
             recentDockInteraction: WindowLedger.shared.recentDockInteraction(pid: app.processIdentifier, within: 1.0) != nil,
             visibleWindowCount: 0,
             minimizedWindowCount: 0
         )
-        guard SwitcherRestorePlanner.isSwitcherActivation(context), !context.recentDockInteraction else { return }
+        guard SwitcherRestorePlanner.isSwitcherActivation(context), !context.recentDockInteraction else {
+            Log.switcher.debug("activation of \(app.bundleIdentifier ?? "?", privacy: .public) not from ⌘⇥: cmd=\(context.commandHeld) flags=\(context.secondsSinceFlagsChanged) mouse=\(context.secondsSinceMouseDown) key=\(context.secondsSinceKeyDown) dock=\(context.recentDockInteraction)")
+            return
+        }
 
         let pid = app.processIdentifier
         let census = WindowCensus(pid: pid)

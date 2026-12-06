@@ -39,6 +39,11 @@ final class DockClickTweak: Tweak {
     }
     private var pending: PendingMinimize?
 
+    /// The window MacShift last minimized from the Dock, valid while its app
+    /// stays frontmost. Cleared as soon as another app is activated.
+    private var lastMinimized: (pid: pid_t, window: AXUIElement)?
+    private var activationObserver: NSObjectProtocol?
+
     func isWanted(_ s: SettingsStore) -> Bool { s.dockClickToMinimize || s.dockRestoreOnClick }
 
     func apply(_ s: SettingsStore) {
@@ -56,6 +61,12 @@ final class DockClickTweak: Tweak {
         upMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] event in
             self?.mouseUp(event)
         }
+        activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            if app?.processIdentifier != self?.lastMinimized?.pid { self?.lastMinimized = nil }
+        }
         isRunning = true
         Log.dock.debug("started")
     }
@@ -66,7 +77,10 @@ final class DockClickTweak: Tweak {
         if let upMonitor { NSEvent.removeMonitor(upMonitor) }
         downMonitor = nil
         upMonitor = nil
+        if let activationObserver { NSWorkspace.shared.notificationCenter.removeObserver(activationObserver) }
+        activationObserver = nil
         pending = nil
+        lastMinimized = nil
         cachedDock = nil
         WindowLedger.shared.release()
         isRunning = false
@@ -86,11 +100,18 @@ final class DockClickTweak: Tweak {
 
         let pid = app.processIdentifier
         let census = WindowCensus(pid: pid)
+        let isFrontmost = NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
+        var undoWindow: AXUIElement?
+        if isFrontmost, let last = lastMinimized, last.pid == pid,
+           census.minimized.contains(where: { CFEqual($0, last.window) }) {
+            undoWindow = last.window
+        }
         let snapshot = DockClickSnapshot(
-            isFrontmost: NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+            isFrontmost: isFrontmost,
             isHidden: app.isHidden,
             visibleWindowCount: census.visible.count,
-            minimizedWindowCount: census.minimized.count
+            minimizedWindowCount: census.minimized.count,
+            canUndoLastMinimize: undoWindow != nil
         )
         let decision = DockClickPlanner.decide(snapshot, minimizeEnabled: minimizeEnabled, restoreEnabled: restoreEnabled)
         Log.dock.debug("click \(app.bundleIdentifier ?? "?", privacy: .public) \(String(describing: snapshot), privacy: .public) → \(String(describing: decision), privacy: .public)")
@@ -101,7 +122,9 @@ final class DockClickTweak: Tweak {
             break
         case .restoreNow:
             let ledger = WindowLedger.shared
-            if let window = ledger.preferredWindowToRestore(pid: pid, among: census.minimized), AX.restore(window) {
+            lastMinimized = nil
+            if let window = undoWindow ?? ledger.preferredWindowToRestore(pid: pid, among: census.minimized),
+               AX.restore(window) {
                 ledger.noteDockInteraction(pid: pid, kind: .restored)
             }
         case .minimizeAfterMouseUp:
@@ -141,6 +164,7 @@ final class DockClickTweak: Tweak {
             }
             guard let window = target else { return }
             if AX.minimize(window) {
+                lastMinimized = (pid, window)
                 ledger.pushMinimized(window, pid: pid)
                 ledger.noteDockInteraction(pid: pid, kind: .minimized)
             }
