@@ -130,6 +130,7 @@ expect(WSP.command(forKeyCode: 48, shift: true) == .previous, "⇧Tab goes back"
 expect(WSP.command(forKeyCode: 53, shift: false) == .cancel, "Esc cancels")
 expect(WSP.command(forKeyCode: 12, shift: false) == .quitApp, "Q quits")
 expect(WSP.command(forKeyCode: 0, shift: false) == .swallow, "other keys are swallowed")
+expect(SwitcherCommand.quitApp.isDestructive && !SwitcherCommand.next.isDestructive, "Q/W/M/H need the modifier")
 expect(WSP.columns(count: 3, cellWidth: 262, availableWidth: 1300) == 3, "few windows: one row")
 expect(WSP.columns(count: 7, cellWidth: 262, availableWidth: 1300) == 4, "7 windows on a 4-wide screen: balanced 4+3")
 expect(WSP.columns(count: 10, cellWidth: 262, availableWidth: 1300) == 4, "10 windows: 4+4+2 (max 4 wide)")

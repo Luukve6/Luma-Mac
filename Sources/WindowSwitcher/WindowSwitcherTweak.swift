@@ -13,8 +13,8 @@
 //  switcher is closed it only looks at Tab key presses.
 //
 //  Keys while open: Tab / ⇧Tab / arrows / ` move · Return or Space switch ·
-//  Esc cancels · Q quits the app · W closes the window · M minimizes ·
-//  H hides the app. Clicking a preview switches to it.
+//  Esc cancels · Q quits the app · W closes the window · H hides the app.
+//  Clicking a preview switches to it; its red ✕ (on hover) closes it.
 //
 
 import AppKit
@@ -177,7 +177,10 @@ final class SwitcherKeyboardTap {
                 DispatchQueue.main.async { [weak controller] in controller?.begin(backward: shift) }
                 return nil
             }
-            let command = WindowSwitcherPlanner.command(forKeyCode: code, shift: shift)
+            var command = WindowSwitcherPlanner.command(forKeyCode: code, shift: shift)
+            // Q/W/M/H act only together with the switcher's modifier, so
+            // stray typing can never quit, close or minimize anything.
+            if command.isDestructive, !flags.contains(modifier) { command = .swallow }
             if command == .commit || command == .cancel { isActive = false }
             if code == WindowSwitcherPlanner.tabKey { swallowTabUp = true }
             DispatchQueue.main.async { [weak controller] in controller?.handle(command) }
@@ -242,6 +245,8 @@ final class WindowSwitcherController {
             count: onScreen.count, firstIsFrontmost: onScreen.first?.pid == frontPid, backward: backward)
         model.onPick = { [weak self] index in self?.pick(index) }
         model.onHover = { [weak self] index in self?.hover(index) }
+        model.onAction = { [weak self] index, command in self?.perform(command, at: index) }
+        model.hovered = nil
 
         // Previews start immediately so they're ready when the panel shows.
         if previews {
@@ -275,10 +280,7 @@ final class WindowSwitcherController {
         case .commit: commit()
         case .cancel: cancel()
         case .swallow: break
-        case .quitApp: quitSelectedApp()
-        case .closeWindow: closeSelectedWindow()
-        case .minimizeWindow: minimizeSelectedWindow()
-        case .hideApp: hideSelectedApp()
+        case .quitApp, .closeWindow, .hideApp: perform(command, at: model.selection)
         default:
             model.selection = WindowSwitcherPlanner.move(model.selection, command, count: model.items.count, columns: model.columns)
             if !panel.isVisible { show() }   // pressing Tab again: show right away
@@ -316,6 +318,7 @@ final class WindowSwitcherController {
         // Release everything the switcher held (images, AX elements).
         model.items = []
         model.thumbnails = [:]
+        model.hovered = nil
     }
 
     private func show() {
@@ -354,9 +357,12 @@ final class WindowSwitcherController {
 
     private func removeItems(where predicate: (SwitcherItem) -> Bool) {
         let selection = model.selection
+        let selectedID = model.selectedItem?.id
+        model.hovered = nil
         model.items.removeAll(where: predicate)
         if model.items.isEmpty { cancel(); return }
-        model.selection = min(selection, model.items.count - 1)
+        // Keep the same window selected when another one is removed.
+        model.selection = model.items.firstIndex { $0.id == selectedID } ?? min(selection, model.items.count - 1)
         if panel.isVisible, let screen { panel.layout(on: screen) }
     }
 
@@ -382,36 +388,32 @@ final class WindowSwitcherController {
 
     // MARK: Actions on the selected item
 
-    private func quitSelectedApp() {
-        guard let item = model.selectedItem,
-              let app = NSRunningApplication(processIdentifier: item.pid), item.pid != getpid() else { return }
-        app.terminate()
-        removeItems { $0.pid == item.pid }
-    }
+    private func perform(_ command: SwitcherCommand, at index: Int) {
+        guard isOpen, model.items.indices.contains(index) else { return }
+        let item = model.items[index]
+        switch command {
+        case .quitApp:
+            guard let app = NSRunningApplication(processIdentifier: item.pid), item.pid != getpid() else { return }
+            app.terminate()
+            removeItems { $0.pid == item.pid }
 
-    private func closeSelectedWindow() {
-        guard let item = model.selectedItem, !item.isWindowless else { return }
-        if item.pid == getpid() {
-            NSApp.windows.first { item.windowID.map(Int.init) == $0.windowNumber }?.performClose(nil)
-        } else {
-            DispatchQueue.global(qos: .userInitiated).async { _ = WindowFocuser.close(item) }
-        }
-        removeItems { $0.id == item.id }
-    }
+        case .closeWindow:
+            guard !item.isWindowless else { return }
+            if item.pid == getpid() {
+                NSApp.windows.first { item.windowID.map(Int.init) == $0.windowNumber }?.performClose(nil)
+            } else {
+                DispatchQueue.global(qos: .userInitiated).async { _ = WindowFocuser.close(item) }
+            }
+            removeItems { $0.id == item.id }
 
-    private func minimizeSelectedWindow() {
-        guard let item = model.selectedItem, !item.isWindowless, item.kind != .hiddenApp, item.pid != getpid() else { return }
-        let index = model.selection
-        DispatchQueue.global(qos: .userInitiated).async { _ = WindowFocuser.toggleMinimized(item) }
-        model.items[index].kind = item.kind == .minimized ? .window : .minimized
-    }
+        case .hideApp:
+            guard let app = NSRunningApplication(processIdentifier: item.pid), item.pid != getpid() else { return }
+            app.hide()
+            for i in model.items.indices where model.items[i].pid == item.pid && model.items[i].kind == .window {
+                model.items[i].kind = .hiddenApp
+            }
 
-    private func hideSelectedApp() {
-        guard let item = model.selectedItem, let app = NSRunningApplication(processIdentifier: item.pid),
-              item.pid != getpid() else { return }
-        app.hide()
-        for i in model.items.indices where model.items[i].pid == item.pid && model.items[i].kind == .window {
-            model.items[i].kind = .hiddenApp
+        default: break
         }
     }
 }

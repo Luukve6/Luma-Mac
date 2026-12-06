@@ -254,7 +254,7 @@ private struct SwitcherPane: View {
             } header: {
                 Text("Window Switcher")
             } footer: {
-                Explanation(text: "Like Alt+Tab on Windows: hold the modifier and press Tab to see every window on this Space, release to switch to the selected window. A quick tap goes back to the previous window. While open: Tab / ⇧Tab or arrows to move, Esc to cancel, Q quits the app, W closes the window, M minimizes, H hides. Click a preview to switch to it.")
+                Explanation(text: "Like Alt+Tab on Windows: hold the modifier and press Tab to see every window on this Space, release to switch to the selected window. A quick tap goes back to the previous window. While open: Tab / ⇧Tab or arrows to move, Esc to cancel, Q quits the app, W closes the window, H hides. Click a preview to switch to it, or its red ✕ to close it.")
             }
 
             Section {

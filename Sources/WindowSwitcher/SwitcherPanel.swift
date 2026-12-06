@@ -21,6 +21,9 @@ final class SwitcherModel: ObservableObject {
     /// Set by the controller.
     var onPick: (Int) -> Void = { _ in }
     var onHover: (Int) -> Void = { _ in }
+    var onAction: (Int, SwitcherCommand) -> Void = { _, _ in }
+    /// The cell under the pointer; it shows the close/minimize buttons.
+    @Published var hovered: Int?
 
     static let spacing: CGFloat = 6
     static let padding: CGFloat = 14
@@ -63,6 +66,7 @@ private struct SwitcherGrid: View {
                                 SwitcherCell(
                                     model: model, metrics: model.metrics, item: items[index], index: index,
                                     selected: index == model.selection,
+                                    hovered: index == model.hovered,
                                     thumbnail: items[index].windowID.flatMap { model.thumbnails[$0] })
                                     .id(index)
                             }
@@ -84,6 +88,7 @@ private struct SwitcherCell: View {
     let item: SwitcherItem
     let index: Int
     let selected: Bool
+    let hovered: Bool
     let thumbnail: CGImage?
 
     var body: some View {
@@ -108,7 +113,10 @@ private struct SwitcherCell: View {
                 if metrics.previews, thumbnail != nil, let icon = item.icon {
                     Image(nsImage: icon).resizable().frame(width: 36, height: 36).offset(x: 6, y: 6)
                 }
-                badge(for: item)
+            }
+            .overlay(alignment: .bottom) { badge(for: item).padding(.bottom, 2) }
+            .overlay(alignment: .topLeading) {
+                if hovered { closeButton.offset(x: -3, y: -3) }
             }
             HStack(spacing: 4) {
                 if metrics.previews, let icon = item.icon {
@@ -129,9 +137,25 @@ private struct SwitcherCell: View {
                 .strokeBorder(Color(nsColor: .systemBlue), lineWidth: 3)
                 .opacity(selected ? 1 : 0))
         .contentShape(Rectangle())
-        .onHover { inside in if inside { model.onHover(index) } }
+        .onHover { inside in
+            if inside {
+                model.onHover(index)
+                if model.hovered != index { model.hovered = index }
+            } else if model.hovered == index {
+                model.hovered = nil
+            }
+        }
         .onTapGesture { model.onPick(index) }
         .help(item.appName)
+    }
+
+    /// Red close button, shown while the pointer is on the cell. For an
+    /// app without windows it quits the app.
+    private var closeButton: some View {
+        CellButton(symbol: "xmark", color: .systemRed,
+                   help: item.isWindowless ? "Quit \(item.appName)" : "Close Window") {
+            model.onAction(index, item.isWindowless ? .quitApp : .closeWindow)
+        }
     }
 
     @ViewBuilder private func badge(for item: SwitcherItem) -> some View {
@@ -144,6 +168,27 @@ private struct SwitcherCell: View {
     }
 }
 
+private struct CellButton: View {
+    let symbol: String
+    let color: NSColor
+    let help: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 7, weight: .heavy))
+                .foregroundStyle(Color.black.opacity(0.6))
+                .frame(width: 14, height: 14)
+                .background(Circle().fill(Color(nsColor: color)))
+                .overlay(Circle().strokeBorder(Color.black.opacity(0.2), lineWidth: 0.5))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+    }
+}
+
 private struct BadgeLabel: View {
     let symbol: String
     let text: String
@@ -152,7 +197,6 @@ private struct BadgeLabel: View {
             .font(.system(size: 10, weight: .medium))
             .padding(.horizontal, 6).padding(.vertical, 2)
             .background(.thinMaterial, in: Capsule())
-            .offset(x: 0, y: 0)
     }
 }
 

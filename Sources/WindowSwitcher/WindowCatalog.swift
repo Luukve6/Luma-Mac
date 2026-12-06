@@ -188,10 +188,4 @@ enum WindowFocuser {
               let button = AX.element(window, kAXCloseButtonAttribute) else { return false }
         return AX.perform(button, kAXPressAction)
     }
-
-    static func toggleMinimized(_ item: SwitcherItem) -> Bool {
-        guard let window = item.element ?? matchElement(for: item) else { return false }
-        let minimized = AX.isMinimized(window) == true
-        return AX.set(window, kAXMinimizedAttribute, minimized ? kCFBooleanFalse : kCFBooleanTrue)
-    }
 }

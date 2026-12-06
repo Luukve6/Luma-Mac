@@ -38,7 +38,7 @@ Alle instellingen worden direct opgeslagen (`~/Library/Preferences/nl.macshift.a
 **Vensterwisselaar (optioneel, Switcher → Window switcher with previews)**
 - Houd ⌘ ingedrukt en druk op Tab → een raster met alle vensters op deze Space, plus (optioneel) geminimaliseerde vensters, verborgen apps en apps zonder venster.
 - Loslaten → je gaat naar precies dat *venster*. Snel ⌘⇥ tikken → terug naar het vorige venster, zonder dat het raster verschijnt.
-- Tab / ⇧Tab / pijltjes / ` = verplaatsen · Esc = annuleren · Q = app stoppen · W = venster sluiten · M = minimaliseren · H = app verbergen · klikken = wisselen.
+- Tab / ⇧Tab / pijltjes / ` = verplaatsen · Esc = annuleren · Q = app stoppen · W = venster sluiten · H = app verbergen (alleen met ⌘/⌥ ingedrukt) · klikken = wisselen · rood ✕ (verschijnt als de muis erop staat) = venster sluiten.
 - Voorvertoningen vragen de permissie Schermopname. Zonder die permissie zie je iconen en titels. Na het geven van de permissie moet je MacShift opnieuw openen.
 - Kies ⌥⇥ als snelkoppeling als je de originele ⌘⇥ wilt houden.
 

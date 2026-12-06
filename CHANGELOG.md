@@ -3,7 +3,7 @@
 ## 1.3.0 — 2026-12-06
 
 ### Added
-- **Window switcher with previews** (optional, off by default): Alt+Tab-style switching between *windows*. Hold ⌘ (or ⌥, configurable) and press Tab to get a grid of every window on the current Space, plus minimized windows, hidden apps and apps without windows (each optional). Release to switch to the selected window; a quick tap goes straight back to the previous window without showing the grid. Tab / ⇧Tab / arrows / ` move, Esc cancels, Q quits the app, W closes the window, M minimizes, H hides; click a preview to switch.
+- **Window switcher with previews** (optional, off by default): Alt+Tab-style switching between *windows*. Hold ⌘ (or ⌥, configurable) and press Tab to get a grid of every window on the current Space, plus minimized windows, hidden apps and apps without windows (each optional). Release to switch to the selected window; a quick tap goes straight back to the previous window without showing the grid. Tab / ⇧Tab / arrows / ` move, Esc cancels, Q quits the app, W closes the window, H hides (letters only while the modifier is held); click a preview to switch, or the small red ✕ that appears on hover to close that window (quits an app without windows).
 - Live previews through ScreenCaptureKit when the optional **Screen Recording** permission is granted; otherwise app icons and window titles. Captures are thumbnail-sized, taken only while the switcher is open, and discarded when it closes.
 - Many windows: previews shrink (down to 55%) so every window fits on screen without scrolling. Every preview has the same size; the selection is shown only as a blue border, so nothing moves or resizes while you press Tab.
 - Permissions pane shows the Screen Recording status; Diagnostics lists it.

@@ -24,8 +24,11 @@ enum WindowSwitcherShortcut: String, CaseIterable, Identifiable {
 enum SwitcherCommand: Equatable {
     case next, previous, left, right, up, down
     case commit, cancel
-    case quitApp, closeWindow, minimizeWindow, hideApp
+    case quitApp, closeWindow, hideApp
     case swallow   // any other key: eaten so it doesn't reach the app below
+
+    /// Commands that change windows or apps (need the modifier held).
+    var isDestructive: Bool { [.quitApp, .closeWindow, .hideApp].contains(self) }
 }
 
 enum WindowSwitcherPlanner {
@@ -79,7 +82,6 @@ enum WindowSwitcherPlanner {
         case 53: return .cancel                  // Esc
         case 12: return .quitApp                 // Q
         case 13: return .closeWindow             // W
-        case 46: return .minimizeWindow          // M
         case 4: return .hideApp                  // H
         default: return .swallow
         }
