@@ -3,6 +3,7 @@
 ## 1.2.0 — 2026-12-06
 
 ### Changed
+- Menu bar icon is now a simplified MacShift logo (vector template glyph: outlined back window, solid front window with the shift arrow cut out; a bar instead of the arrow when paused).
 - Smoother maximize animation: synced to the display refresh (display link), first step immediately on click, position and size sent concurrently so the app renders both in one pass, and sine ease-in-out (0.28 s) for the most even step sizes. Measured on TextEdit: 18–19 frames, no edge moving backwards, typical step 16 ms. The window grows from where it is, with position and size changing together. (A two-phase slide-then-grow variant was tried and dropped: moving to the corner first looked unnatural.)
 
 ### Fixed

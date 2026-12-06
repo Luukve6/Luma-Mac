@@ -35,11 +35,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private func refreshIcon() {
         guard let button = item?.button else { return }
-        let name = settings.pauseAll ? "rectangle.on.rectangle.slash" : "rectangle.on.rectangle"
-        let image = NSImage(systemSymbolName: name, accessibilityDescription: "MacShift")
-            ?? NSImage(systemSymbolName: "macwindow.on.rectangle", accessibilityDescription: "MacShift")
-        image?.isTemplate = true
-        button.image = image
+        button.image = MenuBarIcon.image(paused: settings.pauseAll)
     }
 
     // Rebuilt on open so it always reflects current state; nothing runs idle.
