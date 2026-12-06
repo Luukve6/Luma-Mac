@@ -236,6 +236,7 @@ final class WindowSwitcherController {
         let frontPid = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let previews = showsPreviews && ThumbnailProvider.hasPermission
         model.showsPreviews = previews
+        model.scale = 1   // captures at full size; the panel may draw them smaller
         model.thumbnails = [:]
         model.items = onScreen
         model.selection = WindowSwitcherPlanner.initialIndex(

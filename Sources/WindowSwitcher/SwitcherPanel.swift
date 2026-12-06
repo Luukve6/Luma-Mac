@@ -16,13 +16,22 @@ final class SwitcherModel: ObservableObject {
     @Published var selection = 0
     @Published var columns = 1
     @Published var showsPreviews = true
+    /// Shrinks cells when many windows wouldn't fit on screen otherwise.
+    @Published var scale: CGFloat = 1
 
     /// Set by the controller.
     var onPick: (Int) -> Void = { _ in }
     var onHover: (Int) -> Void = { _ in }
 
-    var cellSize: CGSize { showsPreviews ? CGSize(width: 256, height: 200) : CGSize(width: 132, height: 120) }
-    var thumbSize: CGSize { showsPreviews ? CGSize(width: 240, height: 150) : CGSize(width: 72, height: 72) }
+    var cellSize: CGSize {
+        let base = showsPreviews ? CGSize(width: 256, height: 200) : CGSize(width: 132, height: 120)
+        // Title row and padding don't shrink; only the preview area does.
+        return CGSize(width: (base.width * scale).rounded(), height: (base.height - 50) * scale + 50)
+    }
+    var thumbSize: CGSize {
+        let base = showsPreviews ? CGSize(width: 240, height: 150) : CGSize(width: 72, height: 72)
+        return CGSize(width: (base.width * scale).rounded(), height: (base.height * scale).rounded())
+    }
     static let spacing: CGFloat = 6
     static let padding: CGFloat = 14
 
@@ -84,7 +93,7 @@ private struct SwitcherCell: View {
                     } else if let icon = item.icon {
                         Image(nsImage: icon)
                             .resizable()
-                            .frame(width: model.showsPreviews ? 88 : 64, height: model.showsPreviews ? 88 : 64)
+                            .frame(width: (model.showsPreviews ? 88 : 64) * model.scale, height: (model.showsPreviews ? 88 : 64) * model.scale)
                             .opacity(item.kind == .window ? 1 : 0.6)
                     }
                 }
@@ -188,15 +197,27 @@ final class SwitcherPanel: NSPanel {
     /// Sizes the grid for the current items and centers it on `screen`.
     func layout(on screen: NSScreen) {
         let visible = screen.visibleFrame
-        let cell = model.cellSize
         let spacing = SwitcherModel.spacing, padding = SwitcherModel.padding
         let count = max(1, model.items.count)
-        let columns = WindowSwitcherPlanner.columns(
-            count: count, cellWidth: cell.width + spacing, availableWidth: visible.width * 0.9 - 2 * padding + spacing)
+        let maxHeight = visible.height * 0.85
+        // Largest scale (down to 55%) at which every window fits without
+        // scrolling; past that the grid scrolls.
+        var scale: CGFloat = 1
+        var columns = 1, rows = 1
+        var cell = CGSize.zero
+        while true {
+            model.scale = scale
+            cell = model.cellSize
+            columns = WindowSwitcherPlanner.columns(
+                count: count, cellWidth: cell.width + spacing, availableWidth: visible.width * 0.9 - 2 * padding + spacing)
+            rows = (count + columns - 1) / columns
+            let needed = CGFloat(rows) * cell.height + CGFloat(rows - 1) * spacing + 2 * padding
+            if needed <= maxHeight || scale <= 0.55 { break }
+            scale -= 0.05
+        }
         model.columns = columns
-        let rows = (count + columns - 1) / columns
         let width = CGFloat(columns) * cell.width + CGFloat(columns - 1) * spacing + 2 * padding
-        let height = min(CGFloat(rows) * cell.height + CGFloat(rows - 1) * spacing + 2 * padding, visible.height * 0.85)
+        let height = min(CGFloat(rows) * cell.height + CGFloat(rows - 1) * spacing + 2 * padding, maxHeight)
         let frame = NSRect(x: (visible.midX - width / 2).rounded(), y: (visible.midY - height / 2).rounded(),
                            width: width, height: height)
         setFrame(frame, display: true)
