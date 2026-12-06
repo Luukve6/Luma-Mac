@@ -3,7 +3,7 @@
 ## 1.2.0 — 2026-12-06
 
 ### Changed
-- Smoother maximize animation: synced to the display refresh (display link), and split into a slide phase (position only) and a resize phase with the top-left corner fixed. AX cannot set position and size atomically; changing both every frame made the far edges wobble.
+- Smoother maximize animation: synced to the display refresh (display link) with ease-in-out timing (0.25 s). The window grows from where it is, with position and size changing together. (A two-phase slide-then-grow variant was tried and dropped: moving to the corner first looked unnatural.)
 
 ### Fixed
 - The green button of MacShift's own Settings window now maximizes too (handled in-process with AppKit's native animated resize).
