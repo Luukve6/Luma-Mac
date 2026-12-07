@@ -5,7 +5,7 @@
 <p align="center">A small, native macOS tweak utility for window management.<br>
 No subscriptions, no network, no telemetry, no dependencies.</p>
 
-## Tweaks
+## Tweaks 01
 
 | Tweak | What it does |
 |---|---|
