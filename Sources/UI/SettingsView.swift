@@ -204,14 +204,18 @@ private struct WindowsPane: View {
             PermissionBanner()
             Section {
                 Toggle("Windows-style maximize", isOn: $settings.maximizeEnabled)
-                Toggle("Restore original window size on second click", isOn: $settings.maximizeRestoreOnSecondClick)
-                    .disabled(!settings.maximizeEnabled)
+                Picker("Click again when maximized", selection: $settings.maximizeSecondClick) {
+                    Text("Full screen (hides menu bar and Dock)").tag(MaximizeSecondClick.fullscreen)
+                    Text("Restore original size").tag(MaximizeSecondClick.restore)
+                    Text("Do nothing").tag(MaximizeSecondClick.nothing)
+                }
+                .disabled(!settings.maximizeEnabled)
                 Toggle("Animate resizing", isOn: $settings.maximizeAnimate)
                     .disabled(!settings.maximizeEnabled)
-                Toggle("Option-click for native fullscreen", isOn: $settings.maximizeOptionForFullscreen)
+                Toggle("Option-click for full screen / original size", isOn: $settings.maximizeOptionForFullscreen)
                     .disabled(!settings.maximizeEnabled)
             } footer: {
-                Explanation(text: "The green button fills the screen while keeping the menu bar and Dock visible, in the same Space. Hovering the green button still shows the macOS tiling menu. Windows that can't be resized keep their standard behaviour. Animation is skipped when \"Reduce motion\" is on in Accessibility settings, and for apps that resize too slowly to animate smoothly.")
+                Explanation(text: "The green button fills the screen while keeping the menu bar and Dock visible, in the same Space. Clicking it again on a maximized window goes to real full screen (or restores, as chosen above); ⌥-click does the other one, so the original size is always one ⌥-click away. Hovering the green button still shows the macOS tiling menu. Windows that can't be resized keep their standard behaviour. Animation is skipped when \"Reduce motion\" is on in Accessibility settings, and for apps that resize too slowly to animate smoothly.")
             }
         }
     }

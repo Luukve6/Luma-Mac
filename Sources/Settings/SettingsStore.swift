@@ -27,7 +27,7 @@ final class SettingsStore: ObservableObject {
         case dockRestoreOnClick
         case dockClickAction
         case maximizeEnabled
-        case maximizeRestoreOnSecondClick
+        case maximizeSecondClick
         case maximizeOptionForFullscreen
         case maximizeAnimate
         case switcherRestoreEnabled
@@ -53,7 +53,7 @@ final class SettingsStore: ObservableObject {
     @Published var dockClickAction: DockClickAction { didSet { store(.dockClickAction, dockClickAction.rawValue) } }
 
     @Published var maximizeEnabled: Bool { didSet { store(.maximizeEnabled, maximizeEnabled) } }
-    @Published var maximizeRestoreOnSecondClick: Bool { didSet { store(.maximizeRestoreOnSecondClick, maximizeRestoreOnSecondClick) } }
+    @Published var maximizeSecondClick: MaximizeSecondClick { didSet { store(.maximizeSecondClick, maximizeSecondClick.rawValue) } }
     @Published var maximizeOptionForFullscreen: Bool { didSet { store(.maximizeOptionForFullscreen, maximizeOptionForFullscreen) } }
     @Published var maximizeAnimate: Bool { didSet { store(.maximizeAnimate, maximizeAnimate) } }
 
@@ -78,7 +78,7 @@ final class SettingsStore: ObservableObject {
         Key.dockRestoreOnClick.rawValue: true,
         Key.dockClickAction.rawValue: DockClickAction.minimizeWindow.rawValue,
         Key.maximizeEnabled.rawValue: true,
-        Key.maximizeRestoreOnSecondClick.rawValue: true,
+        Key.maximizeSecondClick.rawValue: MaximizeSecondClick.fullscreen.rawValue,
         Key.maximizeOptionForFullscreen.rawValue: true,
         Key.maximizeAnimate.rawValue: true,
         Key.switcherRestoreEnabled.rawValue: true,
@@ -99,7 +99,7 @@ final class SettingsStore: ObservableObject {
         dockRestoreOnClick = defaults.bool(forKey: Key.dockRestoreOnClick.rawValue)
         dockClickAction = DockClickAction(rawValue: defaults.string(forKey: Key.dockClickAction.rawValue) ?? "") ?? .minimizeWindow
         maximizeEnabled = defaults.bool(forKey: Key.maximizeEnabled.rawValue)
-        maximizeRestoreOnSecondClick = defaults.bool(forKey: Key.maximizeRestoreOnSecondClick.rawValue)
+        maximizeSecondClick = MaximizeSecondClick(rawValue: defaults.string(forKey: Key.maximizeSecondClick.rawValue) ?? "") ?? .fullscreen
         maximizeOptionForFullscreen = defaults.bool(forKey: Key.maximizeOptionForFullscreen.rawValue)
         maximizeAnimate = defaults.bool(forKey: Key.maximizeAnimate.rawValue)
         switcherRestoreEnabled = defaults.bool(forKey: Key.switcherRestoreEnabled.rawValue)
@@ -130,7 +130,7 @@ final class SettingsStore: ObservableObject {
         dockRestoreOnClick = defaults.bool(forKey: Key.dockRestoreOnClick.rawValue)
         dockClickAction = .minimizeWindow
         maximizeEnabled = defaults.bool(forKey: Key.maximizeEnabled.rawValue)
-        maximizeRestoreOnSecondClick = defaults.bool(forKey: Key.maximizeRestoreOnSecondClick.rawValue)
+        maximizeSecondClick = MaximizeSecondClick(rawValue: defaults.string(forKey: Key.maximizeSecondClick.rawValue) ?? "") ?? .fullscreen
         maximizeOptionForFullscreen = defaults.bool(forKey: Key.maximizeOptionForFullscreen.rawValue)
         maximizeAnimate = defaults.bool(forKey: Key.maximizeAnimate.rawValue)
         switcherRestoreEnabled = defaults.bool(forKey: Key.switcherRestoreEnabled.rawValue)

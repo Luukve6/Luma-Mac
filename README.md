@@ -12,7 +12,7 @@ No subscriptions, no network, no telemetry, no dependencies.</p>
 | **Dock click to minimize** | Clicking the Dock icon of the app you are using minimizes its *active* window (Genie effect kept). Clicking again restores the window you minimized last. |
 | **Restore on ⌘⇥** | The native app switcher stays untouched. When you switch to an app whose windows are all minimized, its most recently minimized window is restored and focused. |
 | **Window switcher** (optional) | Alt+Tab-style: ⌘⇥ (or ⌥⇥) shows a grid of window previews; release to switch to that *window*. Previews need the optional Screen Recording permission; without it, icons and titles. |
-| **Windows-style maximize** | The green button fills the screen's visible area (menu bar and Dock stay, same Space). A second click restores the original frame. ⌥-click gives native fullscreen. |
+| **Windows-style maximize** | The green button fills the screen's visible area (menu bar and Dock stay, same Space). A second click goes to native full screen (menu bar and Dock hidden); ⌥-click on a maximized window restores the original frame. |
 
 Every tweak can be switched on or off on its own, and **Pause all tweaks** restores standard macOS behaviour in one click.
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0 — 2026-12-10
+
+### Changed
+- Green button on a window that is already maximized now goes to **native full screen** (own Space, menu bar and Dock hidden) instead of restoring. Leaving full screen brings the window back maximized.
+- ⌥-click on a maximized window restores its original size, so that is always one click away. ⌥-click on a normal window still goes full screen.
+- Setting **Windows → Click again when maximized**: Full screen (default) / Restore original size / Do nothing. Replaces "Restore original window size on second click".
+
 ## 1.3.0 — 2026-12-06
 
 ### Added

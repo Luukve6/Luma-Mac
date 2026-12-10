@@ -14,7 +14,7 @@
 |---|---|---|
 | General | Launch at login, Show menu bar icon, Pause all tweaks, Reset Settings, Quit | uit / aan / uit |
 | Dock | Click active app to minimize · When clicked (minimize active window / hide app) · Restore minimized window on click | aan · minimize · aan |
-| Windows | Windows-style maximize · Restore original size on second click · Animate resizing · Option-click for native fullscreen | aan · aan · aan · aan |
+| Windows | Windows-style maximize · Click again when maximized (full screen / restore / niets) · Animate resizing · Option-click | aan · full screen · aan · aan |
 | Switcher | Window switcher with previews · Shortcut (⌘⇥ / ⌥⇥) · Show window previews · Include minimized windows · Include apps without windows | uit · ⌘⇥ · aan · aan · aan |
 | Switcher | Restore minimized windows on ⌘⇥ · Only when no visible windows remain (niet actief als de vensterwisselaar ⌘⇥ vervangt) | aan · aan |
 | Permissions | Toegankelijkheid (verplicht) en Schermopname (optioneel, alleen voor voorvertoningen) | — |
@@ -45,8 +45,9 @@ Alle instellingen worden direct opgeslagen (`~/Library/Preferences/nl.macshift.a
 
 **Groene knop**
 - Klik → venster groeit met een korte animatie tot het scherm tussen menubalk en Dock gevuld is (zelfde Space, geen fullscreen). De animatie kan uit via Windows → Animate resizing en wordt overgeslagen bij "Verminder beweging".
-- Nogmaals klikken → oorspronkelijke positie en grootte.
-- ⌥-klik → originele macOS-fullscreen.
+- Nogmaals klikken op een gemaximaliseerd venster → echte volledig scherm (eigen Space, zonder menubalk en Dock). Verlaat je volledig scherm, dan staat het venster weer gemaximaliseerd.
+- ⌥-klik op een gemaximaliseerd venster → oorspronkelijke positie en grootte.
+- ⌥-klik op een normaal venster → direct volledig scherm.
 - Met de muis boven de groene knop blijven → het native tegelmenu verschijnt zoals altijd.
 - Vensters die niet van grootte kunnen veranderen houden hun normale gedrag.
 

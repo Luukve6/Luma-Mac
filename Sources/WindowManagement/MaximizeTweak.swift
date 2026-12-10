@@ -5,8 +5,9 @@
 //  Windows-style maximize for the green window button:
 //    • click         → window fills the screen's visible frame (menu bar and
 //                      Dock stay, same Space, no fullscreen Space)
-//    • click again   → original frame is restored
-//    • ⌥-click       → native macOS fullscreen
+//    • click again   → native macOS fullscreen (or restore, per setting)
+//    • ⌥-click       → normal window: fullscreen; maximized window: the
+//                      other of fullscreen/restore (original size)
 //
 //  Mechanism: an event tap that only listens to left mouse down/up. For each
 //  mouse-down a cheap window-list check rejects every click that is not in
@@ -30,7 +31,7 @@ final class MaximizeTweak: Tweak {
     let requiresAccessibility = true
     var isRunning: Bool { interceptor != nil }
 
-    private var restoreOnSecondClick = true
+    private var secondClick: MaximizeSecondClick = .fullscreen
     private var animate = true
     private let animator = WindowAnimator()
     private var interceptor: GreenButtonInterceptor?
@@ -42,18 +43,18 @@ final class MaximizeTweak: Tweak {
     func isWanted(_ s: SettingsStore) -> Bool { s.maximizeEnabled }
 
     func apply(_ s: SettingsStore) {
-        restoreOnSecondClick = s.maximizeRestoreOnSecondClick
+        secondClick = s.maximizeSecondClick
         animate = s.maximizeAnimate
         config.optionForFullscreen = s.maximizeOptionForFullscreen
     }
 
     func start() {
         guard interceptor == nil else { return }
-        let interceptor = GreenButtonInterceptor(config: config) { [weak self] target in
+        let interceptor = GreenButtonInterceptor(config: config) { [weak self] target, option in
             DispatchQueue.main.async {
                 switch target {
-                case .external(let window): self?.toggle(window)
-                case .own(let windowNumber): self?.toggleOwn(windowNumber)
+                case .external(let window): self?.toggle(window, option: option)
+                case .own(let windowNumber): self?.toggleOwn(windowNumber, option: option)
                 }
             }
         }
@@ -83,7 +84,7 @@ final class MaximizeTweak: Tweak {
 
     // MARK: Maximize / restore
 
-    private func toggle(_ window: AXUIElement) {
+    private func toggle(_ window: AXUIElement, option: Bool) {
         guard let current = AX.frame(window),
               let screen = ScreenGeometry.screen(forAXFrame: current) else { return }
         // visibleFrame excludes the menu bar (and the notch area with it) and
@@ -92,7 +93,7 @@ final class MaximizeTweak: Tweak {
         let key = WindowKey(window)
 
         switch MaximizePlanner.decide(current: current, target: target, saved: savedFrames[key],
-                                      restoreOnSecondClick: restoreOnSecondClick) {
+                                      secondClick: secondClick, option: option) {
         case .maximize(let frame):
             savedFrames[key] = current
             if savedFrames.count > 256 { savedFrames.remove(at: savedFrames.startIndex) }
@@ -102,6 +103,11 @@ final class MaximizeTweak: Tweak {
             savedFrames[key] = nil
             animator.move(window, from: current, to: frame, animated: animate, on: screen)
             Log.window.debug("restored → \(String(describing: frame), privacy: .public)")
+        case .fullscreen:
+            // The remembered original frame is kept: after leaving full
+            // screen the window is maximized again, and ⌥-click restores it.
+            let ok = AX.set(window, "AXFullScreen", kCFBooleanTrue)
+            Log.window.debug("fullscreen ok=\(ok)")
         case .none:
             break
         }
@@ -109,18 +115,20 @@ final class MaximizeTweak: Tweak {
 
     /// Same toggle for MacShift's own windows, using AppKit directly (AppKit
     /// coordinates throughout; the planner is coordinate-system agnostic).
-    private func toggleOwn(_ windowNumber: Int) {
+    private func toggleOwn(_ windowNumber: Int, option: Bool) {
         guard let window = NSApp.windows.first(where: { $0.windowNumber == windowNumber }),
               let screen = window.screen ?? NSScreen.main else { return }
         let animated = animate && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         switch MaximizePlanner.decide(current: window.frame, target: screen.visibleFrame,
-                                      saved: savedOwnFrames[windowNumber], restoreOnSecondClick: restoreOnSecondClick) {
+                                      saved: savedOwnFrames[windowNumber], secondClick: secondClick, option: option) {
         case .maximize(let frame):
             savedOwnFrames[windowNumber] = window.frame
             window.setFrame(frame, display: true, animate: animated)
         case .restore(let frame):
             savedOwnFrames[windowNumber] = nil
             window.setFrame(frame, display: true, animate: animated)
+        case .fullscreen:
+            if !window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) }
         case .none:
             break
         }
@@ -162,7 +170,7 @@ enum MaximizeTarget {
 
 final class GreenButtonInterceptor {
     private let config: InterceptorConfig
-    private let onMaximize: (MaximizeTarget) -> Void
+    private let onMaximize: (MaximizeTarget, _ option: Bool) -> Void
 
     private var thread: Thread?
     private var runLoop: CFRunLoop?
@@ -171,7 +179,6 @@ final class GreenButtonInterceptor {
 
     // Tap-thread state.
     private var swallowNextUp = false
-    private var stripOptionOnNextUp = false
     private let ownPid = getpid()
     private let systemWide: AXUIElement = {
         let element = AXUIElementCreateSystemWide()
@@ -179,7 +186,7 @@ final class GreenButtonInterceptor {
         return element
     }()
 
-    init(config: InterceptorConfig, onMaximize: @escaping (MaximizeTarget) -> Void) {
+    init(config: InterceptorConfig, onMaximize: @escaping (MaximizeTarget, _ option: Bool) -> Void) {
         self.config = config
         self.onMaximize = onMaximize
     }
@@ -242,34 +249,31 @@ final class GreenButtonInterceptor {
                 swallowNextUp = false
                 return nil
             }
-            if stripOptionOnNextUp {
-                stripOptionOnNextUp = false
-                event.flags.remove(.maskAlternate)
-            }
             return Unmanaged.passUnretained(event)
 
         case .leftMouseDown:
             swallowNextUp = false
-            stripOptionOnNextUp = false
             guard event.getIntegerValueField(.mouseEventClickState) == 1,
                   let hit = greenButton(at: event.location) else {
                 return Unmanaged.passUnretained(event)
             }
             let flags = event.flags
             if flags.contains(.maskAlternate) {
-                // ⌥-click: hand the native button a plain click → fullscreen.
-                // With the option off, ⌥-click keeps macOS's own meaning.
-                if config.optionForFullscreen && hit.isFullScreenButton {
-                    event.flags.remove(.maskAlternate)
-                    stripOptionOnNextUp = true
+                // ⌥-click: fullscreen, or for a maximized window the original
+                // size (decided on the main thread). With the option off,
+                // ⌥-click keeps macOS's own meaning.
+                guard config.optionForFullscreen && hit.isFullScreenButton else {
+                    return Unmanaged.passUnretained(event)
                 }
-                return Unmanaged.passUnretained(event)
+                swallowNextUp = true
+                onMaximize(hit.target, true)
+                return nil
             }
             if !flags.intersection([.maskCommand, .maskControl, .maskShift]).isEmpty {
                 return Unmanaged.passUnretained(event)
             }
             swallowNextUp = true
-            onMaximize(hit.target)
+            onMaximize(hit.target, false)
             return nil
 
         default:

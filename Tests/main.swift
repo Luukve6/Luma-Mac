@@ -72,15 +72,23 @@ expect(!SwitcherRestorePlanner.shouldRestore(ctx(minimized: 0), onlyWhenNoVisibl
 
 let visibleFrame = CGRect(x: 0, y: 38, width: 1470, height: 880)
 let small = CGRect(x: 200, y: 200, width: 800, height: 500)
-expect(MaximizePlanner.decide(current: small, target: visibleFrame, saved: nil, restoreOnSecondClick: true) == .maximize(to: visibleFrame),
+expect(MaximizePlanner.decide(current: small, target: visibleFrame, saved: nil, secondClick: .fullscreen) == .maximize(to: visibleFrame),
        "normal window maximizes to visible frame")
-expect(MaximizePlanner.decide(current: visibleFrame, target: visibleFrame, saved: small, restoreOnSecondClick: true) == .restore(to: small),
-       "maximized window restores saved frame")
-expect(MaximizePlanner.decide(current: visibleFrame.insetBy(dx: 4, dy: 6), target: visibleFrame, saved: small, restoreOnSecondClick: true) == .restore(to: small),
+expect(MaximizePlanner.decide(current: visibleFrame, target: visibleFrame, saved: small, secondClick: .fullscreen) == .fullscreen,
+       "maximized window → second click goes full screen")
+expect(MaximizePlanner.decide(current: visibleFrame, target: visibleFrame, saved: small, secondClick: .fullscreen, option: true) == .restore(to: small),
+       "maximized window → ⌥-click restores the original size")
+expect(MaximizePlanner.decide(current: small, target: visibleFrame, saved: nil, secondClick: .fullscreen, option: true) == .fullscreen,
+       "normal window → ⌥-click goes full screen")
+expect(MaximizePlanner.decide(current: visibleFrame, target: visibleFrame, saved: small, secondClick: .restore) == .restore(to: small),
+       "restore mode: maximized window restores saved frame")
+expect(MaximizePlanner.decide(current: visibleFrame, target: visibleFrame, saved: small, secondClick: .restore, option: true) == .fullscreen,
+       "restore mode: ⌥-click on maximized goes full screen")
+expect(MaximizePlanner.decide(current: visibleFrame.insetBy(dx: 4, dy: 6), target: visibleFrame, saved: small, secondClick: .restore) == .restore(to: small),
        "size-increment rounding still counts as maximized")
-expect(MaximizePlanner.decide(current: visibleFrame, target: visibleFrame, saved: small, restoreOnSecondClick: false) == .none,
-       "restore disabled → second click does nothing")
-if case .restore(let f) = MaximizePlanner.decide(current: visibleFrame, target: visibleFrame, saved: nil, restoreOnSecondClick: true) {
+expect(MaximizePlanner.decide(current: visibleFrame, target: visibleFrame, saved: small, secondClick: .nothing) == .none,
+       "nothing mode → second click does nothing")
+if case .restore(let f) = MaximizePlanner.decide(current: visibleFrame, target: visibleFrame, saved: nil, secondClick: .restore) {
     expect(visibleFrame.contains(f) && f.width < visibleFrame.width, "unknown original → centred default frame")
 } else { expect(false, "unknown original → restore") }
 expect(MaximizePlanner.isInTrafficLightRegion(CGPoint(x: 260, y: 214), windowFrame: small), "point near top-left is candidate")
