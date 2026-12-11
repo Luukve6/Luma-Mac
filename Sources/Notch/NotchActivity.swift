@@ -65,7 +65,8 @@ enum NotchActivity: Equatable {
         case .musicExpanded(let row): row ? .musicVolume : .musicExpanded
         case .selfie: .selfie
         case .locked, .unlocking: .compact
-        case .airpods, .battery: .status
+        case .airpods: .pods
+        case .battery: .status
         case .hud: .hud
         case .toast: .toast
         }

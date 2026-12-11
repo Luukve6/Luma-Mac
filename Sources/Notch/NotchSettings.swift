@@ -39,7 +39,7 @@ final class NotchSettings: ObservableObject {
             case .contentPadding: Range(min: 12, max: 28, step: 0.5, defaultValue: 18)
             case .artworkSize: Range(min: 44, max: 68, step: 1, defaultValue: 56)
             case .iconSize: Range(min: 14, max: 24, step: 1, defaultValue: 20)
-            case .hudWing: Range(min: 44, max: 90, step: 1, defaultValue: 58)
+            case .hudWing: Range(min: 40, max: 90, step: 1, defaultValue: 48)
             case .selfieWidth: Range(min: 240, max: 520, step: 2, defaultValue: 336)
             case .selfieHeight: Range(min: 180, max: 420, step: 2, defaultValue: 282)
             case .selfiePreviewInset: Range(min: 4, max: 16, step: 1, defaultValue: 8)

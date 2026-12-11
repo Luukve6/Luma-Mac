@@ -17,6 +17,7 @@ enum NotchSnapshots {
         let geometry = IslandGeometry(notch: notch, screenTop: 956)
         let cases: [(String, NotchActivity)] = [
             ("lock", .locked),
+            ("music", .music),
             ("airpods", .airpods(AirPodsInfo(name: "AirPods Pro", symbol: "airpods.pro", battery: 72, caseBattery: 90))),
             ("charging", .battery(.charging(lowPower: false), level: 86)),
             ("lowpower", .battery(.lowPower, level: 41)),

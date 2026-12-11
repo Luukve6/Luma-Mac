@@ -124,13 +124,13 @@ final class CameraMirror: ObservableObject {
         }
     }
 
-    /// "~/Pictures/Notch Mirror 2026-12-11 at 15.30.12.jpg", unique.
+    /// "~/Pictures/Luma Notch 2026-12-11 at 15.30.12.jpg", unique.
     static func photoURL() -> URL? {
         guard let dir = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first else { return nil }
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
-        let base = "Notch Mirror \(f.string(from: Date()))"
+        let base = "Luma Notch \(f.string(from: Date()))"
         var url = dir.appendingPathComponent(base + ".jpg")
         var n = 2
         while FileManager.default.fileExists(atPath: url.path) {

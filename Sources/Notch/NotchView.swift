@@ -174,7 +174,7 @@ struct IslandView: View {
         case .airpods(let info):
             // As the iPhone: the pair turning on the left, the battery ring
             // on the right, in the wide island.
-            WingRow(geometry: g, shape: .status, leftAlignment: .leading, rightAlignment: .trailing, outer: 10) {
+            WingRow(geometry: g, shape: .pods, inner: 6) {
                 TurningAirPods(symbol: info.symbol)
             } right: {
                 BatteryRing(level: info.battery)
@@ -304,7 +304,8 @@ struct NotchSlider: View {
         ZStack(alignment: .leading) {
             Capsule().fill(Color(white: 0.15))
             Capsule().fill(active ? Color.white : fill)
-                .frame(width: max(6, width * CGFloat(min(1, max(0, value)))))
+                .frame(width: value <= 0.001 ? 0 : max(6, width * CGFloat(min(1, value))))
+                .opacity(value <= 0.001 ? 0 : 1)
         }
         .frame(width: width, height: lit ? 8 : 6)
         .animation(NotchAnimation.hover, value: lit)
@@ -630,26 +631,24 @@ private struct HUDContent: View {
     var body: some View {
         let g = geometry
         let wing = g.metrics.hudWing
-        let barWidth = max(20, wing - 22)
+        let barWidth = max(20, wing - 16)
         let value: Double = kind == .volume ? (audio.muted ? 0 : Double(audio.level)) : Double(brightness.level)
-        HStack(spacing: 0) {
+        WingRow(geometry: g, shape: .hud, inner: 8) {
             Image(systemName: symbol(value))
                 .contentTransition(.symbolEffect(.replace))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.white)
-                .frame(width: wing - 6)
-            Spacer(minLength: 0)
+                .frame(width: 20)
+        } right: {
             ZStack(alignment: .leading) {
                 Capsule().fill(Color(white: 0.22))
                 Capsule().fill(Color.white)
-                    .frame(width: max(4, barWidth * CGFloat(value)))
+                    .frame(width: value <= 0.001 ? 0 : max(5, barWidth * CGFloat(value)))
+                    .opacity(value <= 0.001 ? 0 : 1)
                     .animation(.spring(response: 0.28, dampingFraction: 0.9), value: value)
             }
             .frame(width: barWidth, height: 5)
-            .padding(.trailing, (wing - barWidth) / 2 - 2)
         }
-        .padding(.horizontal, g.ear(.hud))
-        .frame(height: g.size(.hud).height)
     }
 
     private func symbol(_ value: Double) -> String {
@@ -745,21 +744,23 @@ private struct SpinningSymbol: View {
 }
 
 /// Left and right content of a compact activity, each kept inside the
-/// black wing beside the notch (never under the physical notch): `outer`
-/// from the island's edge, 4 pt clear of the notch.
+/// black wing beside the notch (never under the physical notch): close to
+/// the notch with a little room (`inner`), at least `outer` from the edge.
 struct WingRow<Left: View, Right: View>: View {
     let geometry: IslandGeometry
     let shape: IslandShape
-    var leftAlignment: Alignment = .center
-    var rightAlignment: Alignment = .center
+    /// Content sits close to the notch, `inner` clear of it.
+    var leftAlignment: Alignment = .trailing
+    var rightAlignment: Alignment = .leading
     var outer: CGFloat = 6
+    var inner: CGFloat = 7
     @ViewBuilder let left: () -> Left
     @ViewBuilder let right: () -> Right
 
     var body: some View {
         let size = geometry.size(shape)
         let wing = (size.width - geometry.notch.width) / 2
-        let slot = max(0, wing - outer - 4)
+        let slot = max(0, wing - outer - inner)
         HStack(spacing: 0) {
             left().frame(width: slot, height: size.height, alignment: leftAlignment)
                 .padding(.leading, outer)
@@ -854,7 +855,7 @@ private struct BatteryStatus: View {
     }
 
     var body: some View {
-        WingRow(geometry: geometry, shape: .status, leftAlignment: .leading, rightAlignment: .trailing, outer: 8) {
+        WingRow(geometry: geometry, shape: .status, inner: 9) {
             Text(title)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(titleColor)
