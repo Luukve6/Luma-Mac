@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.1 — 2026-12-11
+
+### Added
+- Notch Mirror: press **Space** while the mirror is open to take a photo. It is saved as JPEG in your Pictures folder (`~/Pictures/Notch Mirror <date> at <time>.jpg`), mirrored like the view, with a short flash and a "Photo saved to Pictures" message in the island. While the mirror is open, Space and Esc go to the mirror, not to the app in front.
+
+### Fixed
+- Clicking the camera icon while the mirror was open closed it and reopened it right away (the press closed it, the release toggled it open again). The icon now toggles cleanly.
+
+### Changed
+- The island uses the highest window level. Alcove still draws over it: Alcove's own windows sit in a layer that public APIs can't reach or hide, so full precedence over Alcove isn't possible without private APIs.
+
 ## 1.5.0 — 2026-12-11
 
 ### Added

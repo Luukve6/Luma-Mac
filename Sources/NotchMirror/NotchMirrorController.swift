@@ -31,8 +31,8 @@ final class NotchMirrorController: NSObject {
     private var registeredHotKey: (Int, Int)?
 
     private(set) var isOpen = false
-    /// When the mirror was last closed by a click (see toggle()).
-    private var lastClickClose: CFTimeInterval = 0
+    private var keyTap: CFMachPort?
+    private var keyTapSource: CFRunLoopSource?
     /// Invalidates a pending hide when the mirror reopens during closing.
     private var hideGeneration = 0
 
@@ -92,16 +92,13 @@ final class NotchMirrorController: NSObject {
     // MARK: Open / close
 
     func toggle() {
-        if isOpen { close(animated: true, reason: "toggle"); return }
-        // The same click that closed the mirror (e.g. the press on the menu
-        // bar icon, seen first as an outside click) must not reopen it.
-        guard CACurrentMediaTime() - lastClickClose > 0.4 else { return }
-        open()
+        isOpen ? close(animated: true, reason: "toggle") : open()
     }
 
     /// Whether the pointer is on the camera icon. Menu bar items may be
     /// drawn by another process, so a press on the icon can arrive as a
-    /// click outside MacShift.
+    /// click outside MacShift. Such a press is left to the icon's own
+    /// action (toggle), which follows on mouse-up.
     private var pointerOnIcon: Bool {
         guard let frame = statusItem?.button?.window?.frame else { return false }
         return frame.insetBy(dx: -2, dy: -2).contains(NSEvent.mouseLocation)
@@ -199,15 +196,13 @@ final class NotchMirrorController: NSObject {
         removeMonitors()
         // A click in any other app, or Escape anywhere, closes the mirror.
         if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
-            guard let self else { return }
-            if self.pointerOnIcon {
-                self.close(animated: true, reason: "icon")
-            } else {
-                self.close(animated: true, reason: "global click")
-            }
-            self.lastClickClose = CACurrentMediaTime()
+            guard let self, !self.pointerOnIcon else { return }
+            self.close(animated: true, reason: "global click")
         }) { monitors.append(m) }
-        if let m = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
+        // Esc closes, Space takes a photo. A key tap (Accessibility) takes
+        // these two keys away from the front app while the mirror is open;
+        // without Accessibility, a passive monitor still closes on Esc.
+        if !installKeyTap(), let m = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
             if event.keyCode == 53 { self?.close(animated: true, reason: "global esc") }
         }) { monitors.append(m) }
         // Clicks in MacShift's own windows (Settings) close it too — except
@@ -216,14 +211,15 @@ final class NotchMirrorController: NSObject {
             guard let self else { return event }
             if event.window !== self.panel && event.window !== self.statusItem?.button?.window {
                 self.close(animated: true, reason: "local click")
-                self.lastClickClose = CACurrentMediaTime()
             }
             return event
         }) { monitors.append(m) }
         if let m = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
-            guard event.keyCode == 53, let self, self.isOpen else { return event }
-            self.close(animated: true)
-            return nil
+            guard let self, self.isOpen else { return event }
+            let plain = event.modifierFlags.intersection([.command, .option, .control]).isEmpty
+            if event.keyCode == 53 { self.close(animated: true, reason: "esc"); return nil }
+            if event.keyCode == 49 && plain && !event.isARepeat { self.takePhoto(); return nil }
+            return event
         }) { monitors.append(m) }
 
         let center = NotificationCenter.default
@@ -235,7 +231,62 @@ final class NotchMirrorController: NSObject {
         })
     }
 
+    /// Session key tap for Esc and Space, installed only while open.
+    private func installKeyTap() -> Bool {
+        guard AXIsProcessTrusted() else { return false }
+        let mask = CGEventMask(1 << CGEventType.keyDown.rawValue)
+        guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
+                                          eventsOfInterest: mask, callback: { _, type, event, refcon in
+            guard let refcon else { return Unmanaged.passUnretained(event) }
+            let me = Unmanaged<NotchMirrorController>.fromOpaque(refcon).takeUnretainedValue()
+            if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                if let tap = me.keyTap { CGEvent.tapEnable(tap: tap, enable: true) }
+                return Unmanaged.passUnretained(event)
+            }
+            let code = event.getIntegerValueField(.keyboardEventKeycode)
+            let mods = event.flags.intersection([.maskCommand, .maskAlternate, .maskControl])
+            guard mods.isEmpty, code == 53 || code == 49 else { return Unmanaged.passUnretained(event) }
+            let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+            DispatchQueue.main.async {
+                guard me.isOpen else { return }
+                if code == 53 { me.close(animated: true, reason: "esc") } else if !isRepeat { me.takePhoto() }
+            }
+            return nil
+        }, userInfo: Unmanaged.passUnretained(self).toOpaque()) else { return false }
+        keyTap = tap
+        keyTapSource = CFMachPortCreateRunLoopSource(nil, tap, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), keyTapSource, .commonModes)
+        CGEvent.tapEnable(tap: tap, enable: true)
+        return true
+    }
+
+    private func removeKeyTap() {
+        if let keyTap { CGEvent.tapEnable(tap: keyTap, enable: false); CFMachPortInvalidate(keyTap) }
+        if let keyTapSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), keyTapSource, .commonModes) }
+        keyTap = nil
+        keyTapSource = nil
+    }
+
+    // MARK: Photo
+
+    /// Saves the current camera image to ~/Pictures and shows a short
+    /// confirmation in the island.
+    func takePhoto() {
+        Log.core.debug("notch mirror photo requested, camera=\(String(describing: self.camera.state), privacy: .public)")
+        guard isOpen, camera.state == .running, let model else { return }
+        camera.capturePhoto(mirrored: settings.notchMirrorMirrored) { [weak model] url in
+            guard let model else { return }
+            if url != nil {
+                withAnimation(.easeOut(duration: 0.05)) { model.flash = 1 }
+                withAnimation(.easeOut(duration: 0.45).delay(0.05)) { model.flash = 0 }
+            }
+            model.showToast(url == nil ? "Could not save photo" : "Photo saved to Pictures")
+            if let url { Log.core.debug("notch mirror photo: \(url.lastPathComponent, privacy: .public)") }
+        }
+    }
+
     private func removeMonitors() {
+        removeKeyTap()
         monitors.forEach(NSEvent.removeMonitor)
         monitors.removeAll()
         observers.forEach { NotificationCenter.default.removeObserver($0); NSWorkspace.shared.notificationCenter.removeObserver($0) }

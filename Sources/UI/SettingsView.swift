@@ -330,7 +330,7 @@ private struct NotchMirrorPane: View {
                 Toggle("Mirror the image", isOn: $settings.notchMirrorMirrored)
                     .disabled(!settings.notchMirrorEnabled)
             } footer: {
-                Explanation(text: "Click the camera icon in the menu bar: the notch grows into an island with a live mirror of your FaceTime camera. Close it by clicking the icon again, clicking anywhere else, or pressing Esc. The camera is on only while the mirror is open; nothing is recorded or stored.")
+                Explanation(text: "Click the camera icon in the menu bar: the notch grows into an island with a live mirror of your FaceTime camera. Press Space to take a photo (saved to your Pictures folder). Close it by clicking the icon again, clicking anywhere else, or pressing Esc. The camera is on only while the mirror is open; nothing is recorded or stored.")
             }
 
             Section {
@@ -386,7 +386,7 @@ private struct NotchMirrorPane: View {
                     }
                 }
             } footer: {
-                Explanation(text: "Works alongside Alcove: Notch Mirror has no window and claims nothing while closed, and draws above Alcove only while it is open. Without a built-in display (lid closed), the island opens under the top edge of the main screen.")
+                Explanation(text: "Works alongside Alcove: Notch Mirror has no window and claims nothing while closed. While open it uses the highest window level, but Alcove can still draw over it when Alcove shows something itself. Without a built-in display (lid closed), the island opens under the top edge of the main screen.")
             }
         }
         .onDisappear { recorder.stop() }

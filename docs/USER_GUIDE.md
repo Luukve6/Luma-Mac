@@ -54,10 +54,11 @@ Alle instellingen worden direct opgeslagen (`~/Library/Preferences/nl.macshift.a
 
 **Notch Mirror**
 - Klik op het camera-icoon in de menubalk → de notch groeit uit tot een zwart eiland met een live spiegelbeeld van de FaceTime-camera.
+- Spatie → foto. Hij komt als JPEG in je map Afbeeldingen (`~/Pictures`), met een flits en de melding "Photo saved to Pictures".
 - Sluiten: nogmaals op het icoon klikken, ergens anders klikken of Esc. Het eiland krimpt terug in de notch en de camera gaat uit (het groene lampje ook).
 - De eerste keer vraagt macOS toestemming voor de camera. Geweigerd? Zet hem aan via Notch Mirror → Camera Privacy Settings…
 - Optioneel een eigen sneltoets: Notch Mirror → Record Shortcut, druk een toets met ⌘, ⌥ of ⌃. ⌫ verwijdert de sneltoets.
-- Samen met Alcove: dicht heeft Notch Mirror geen venster en reageert het niet op de muis bij de notch. Open ligt het eiland boven dat van Alcove.
+- Samen met Alcove: dicht heeft Notch Mirror geen venster en reageert het niet op de muis bij de notch. Open probeert het eiland boven Alcove te liggen (hoogste vensterniveau), maar Alcove tekent toch eroverheen als het zelf iets toont: daar kan een app zonder private API's niet bij.
 - Klep dicht (alleen externe schermen) → het eiland opent onder de bovenrand van het hoofdscherm.
 
 ## Menubalkicoon verborgen?

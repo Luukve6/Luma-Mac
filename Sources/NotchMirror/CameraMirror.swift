@@ -20,6 +20,8 @@ final class CameraMirror: ObservableObject {
     @Published private(set) var session: AVCaptureSession?
 
     private let queue = DispatchQueue(label: "MacShift.Camera", qos: .userInitiated)
+    private var photoOutput: AVCapturePhotoOutput?
+    private var photoDelegates: [PhotoDelegate] = []
     private var generation = 0
 
     /// The built-in camera when present (not Continuity Camera or external
@@ -63,10 +65,13 @@ final class CameraMirror: ObservableObject {
             // power low; higher presets add nothing at this size.
             session.sessionPreset = session.canSetSessionPreset(.vga640x480) ? .vga640x480 : .high
             if session.canAddInput(input) { session.addInput(input) }
+            let photo = AVCapturePhotoOutput()
+            if session.canAddOutput(photo) { session.addOutput(photo) }
             session.commitConfiguration()
             DispatchQueue.main.async {
                 guard let self, self.generation == current else { return }
                 self.session = session   // the preview layer attaches now
+                self.photoOutput = session.outputs.first { $0 is AVCapturePhotoOutput } as? AVCapturePhotoOutput
                 self.queue.async {
                     session.startRunning()
                     DispatchQueue.main.async {
@@ -82,12 +87,62 @@ final class CameraMirror: ObservableObject {
     func stop() {
         generation += 1
         state = .idle
+        photoOutput = nil
         guard let session else { return }
         self.session = nil
         queue.async {
             session.stopRunning()
             session.inputs.forEach(session.removeInput)
+            session.outputs.forEach(session.removeOutput)
         }
+    }
+
+    /// Takes a photo and saves it as JPEG in ~/Pictures. `done` gets the
+    /// file's URL (nil on failure) on the main thread.
+    func capturePhoto(mirrored: Bool, done: @escaping (URL?) -> Void) {
+        guard let output = photoOutput else { done(nil); return }
+        let delegate = PhotoDelegate()
+        delegate.finish = { [weak self, weak delegate] data in
+            var saved: URL?
+            if let data, let url = Self.photoURL() {
+                if (try? data.write(to: url, options: .atomic)) != nil { saved = url }
+            }
+            DispatchQueue.main.async {
+                self?.photoDelegates.removeAll { $0 === delegate }
+                done(saved)
+            }
+        }
+        photoDelegates.append(delegate)
+        queue.async {
+            if let connection = output.connection(with: .video), connection.isVideoMirroringSupported {
+                connection.automaticallyAdjustsVideoMirroring = false
+                connection.isVideoMirrored = mirrored   // the photo matches what you see
+            }
+            let settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.jpeg])
+            output.capturePhoto(with: settings, delegate: delegate)
+        }
+    }
+
+    /// "~/Pictures/Notch Mirror 2026-12-11 at 15.30.12.jpg", unique.
+    static func photoURL() -> URL? {
+        guard let dir = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first else { return nil }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
+        let base = "Notch Mirror \(f.string(from: Date()))"
+        var url = dir.appendingPathComponent(base + ".jpg")
+        var n = 2
+        while FileManager.default.fileExists(atPath: url.path) {
+            url = dir.appendingPathComponent("\(base) \(n).jpg"); n += 1
+        }
+        return url
+    }
+}
+
+private final class PhotoDelegate: NSObject, AVCapturePhotoCaptureDelegate {
+    var finish: (Data?) -> Void = { _ in }
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
+        finish(error == nil ? photo.fileDataRepresentation() : nil)
     }
 }
 

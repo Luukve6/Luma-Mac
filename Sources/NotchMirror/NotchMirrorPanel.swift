@@ -51,6 +51,20 @@ final class NotchMirrorModel: ObservableObject {
     /// False while closed: the view then draws nothing (no camera view, no
     /// loading animation), so a hidden panel costs nothing.
     @Published var isActive = false
+    /// Shutter flash (0…1) and the confirmation shown after a photo.
+    @Published var flash: Double = 0
+    @Published var toast: String?
+    private var toastGeneration = 0
+
+    func showToast(_ text: String) {
+        toastGeneration += 1
+        let generation = toastGeneration
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { toast = text }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+            guard let self, self.toastGeneration == generation else { return }
+            withAnimation(.easeIn(duration: 0.25)) { self.toast = nil }
+        }
+    }
 
     var onBackgroundClick: () -> Void = {}
 
@@ -137,6 +151,19 @@ struct NotchMirrorView: View {
             case .running:
                 EmptyView()
             }
+            Color.white.opacity(model.flash).allowsHitTesting(false)
+            if let toast = model.toast {
+                VStack {
+                    Spacer()
+                    Label(toast, systemImage: "checkmark.circle.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(Capsule().fill(Color.black.opacity(0.6)))
+                        .padding(.bottom, 10)
+                }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         }
     }
 }
@@ -171,10 +198,10 @@ final class NotchMirrorPanel: NSPanel {
                    backing: .buffered, defer: true)
         // Alcove draws its island one level below the cursor level and keeps
         // itself in front within that level (measured: a window at the same
-        // level stays behind it). Notch Mirror uses the cursor level, one
-        // above, so it covers Alcove while open. The pointer is drawn by
+        // level stays behind it). Notch Mirror uses the highest window level
+        // there is, so it covers Alcove while open. The pointer is drawn by
         // the display hardware and stays visible on top.
-        level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.cursorWindow)))
+        level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.maximumWindow)))
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         isOpaque = false
         backgroundColor = .clear
