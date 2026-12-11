@@ -29,6 +29,12 @@ final class OutputMenu: NSObject {
         return "laptopcomputer"
     }
 
+    /// The Mac's own model picture for its built-in output (speakers,
+    /// "MacBook Air-luidsprekers" …); nil for every other device.
+    static func macIcon(for name: String) -> NSImage? {
+        symbol(for: name) == "laptopcomputer" ? NSImage(named: NSImage.computerName) : nil
+    }
+
     func show() {
         let menu = NSMenu()
         let current = AudioOutputs.defaultDevice
@@ -37,7 +43,12 @@ final class OutputMenu: NSObject {
             item.target = self
             item.tag = Int(device.id)
             item.state = device.id == current ? .on : .off
-            item.image = NSImage(systemSymbolName: Self.symbol(for: device.name), accessibilityDescription: nil)
+            if let mac = Self.macIcon(for: device.name)?.copy() as? NSImage {
+                mac.size = NSSize(width: 18, height: 18)
+                item.image = mac
+            } else {
+                item.image = NSImage(systemSymbolName: Self.symbol(for: device.name), accessibilityDescription: nil)
+            }
             menu.addItem(item)
         }
         Self.isShowing = true

@@ -46,7 +46,10 @@ struct NotchShape: Shape {
 final class IslandModel: ObservableObject {
     @Published var geometry: IslandGeometry
     @Published var activity: NotchActivity = .idle
-    @Published var size: CGSize
+    /// Width and height animate apart: opening widens first, then drops.
+    @Published var width: CGFloat
+    @Published var height: CGFloat
+    var size: CGSize { CGSize(width: width, height: height) }
     @Published var radius: CGFloat
     @Published var ear: CGFloat
     /// The lock opens (unlock animation).
@@ -65,13 +68,15 @@ final class IslandModel: ObservableObject {
 
     init(geometry: IslandGeometry) {
         self.geometry = geometry
-        size = geometry.size(.collapsed)
+        width = geometry.size(.collapsed).width
+        height = geometry.size(.collapsed).height
         radius = geometry.radius(.collapsed)
         ear = geometry.ear(.collapsed)
     }
 
     func setShape(_ shape: IslandShape) {
-        size = geometry.size(shape)
+        width = geometry.size(shape).width
+        height = geometry.size(shape).height
         radius = geometry.radius(shape)
         ear = geometry.ear(shape)
     }
@@ -129,6 +134,12 @@ struct IslandView: View {
         }
         .frame(width: model.size.width + 2 * model.ear, height: model.size.height, alignment: .top)
         .clipShape(outline)
+        // A fine light edge all round, as on the Dynamic Island; not along
+        // the screen's top edge.
+        .overlay(outline.stroke(Color.white.opacity(0.16), lineWidth: 1.5)
+            .clipShape(outline)
+            .mask(VStack(spacing: 0) { Color.clear.frame(height: 1); Color.black })
+            .allowsHitTesting(false))
         .contentShape(outline)
         // The open player and the selfie lift off the page with a soft shadow.
         .shadow(color: .black.opacity(model.activity.isPlayer || model.activity == .selfie ? 0.5 : 0), radius: 14, y: 6)
@@ -233,6 +244,12 @@ enum NotchAnimation {
                 .animation(.easeOut(duration: 0.12 / speed)))
     }
 
+    /// The short sideways step before the notch drops open.
+    static var nudge: Animation {
+        .spring(response: 0.2 / NotchSettings.shared[.openSpeed], dampingFraction: 0.82)
+    }
+    static var nudgeDelay: Double { 0.07 / NotchSettings.shared[.openSpeed] }
+
     static var hover: Animation {
         reduceMotion ? .linear(duration: 0.1) : .easeOut(duration: 0.16 / NotchSettings.shared[.hoverSpeed])
     }
@@ -256,7 +273,8 @@ private struct BlurFade: ViewModifier {
 struct NotchButton<Label: View>: View {
     @ObservedObject var model: IslandModel
     let id: String
-    var size = CGSize(width: 44, height: 36)
+    /// Always square: the hover tile is a rounded square.
+    var side: CGFloat = 40
     var corner: CGFloat = 12
     var showsHover = true
     let action: () -> Void
@@ -265,7 +283,7 @@ struct NotchButton<Label: View>: View {
     var body: some View {
         Button(action: action) {
             label()
-                .frame(width: size.width, height: size.height)
+                .frame(width: side, height: side)
                 .background(
                     RoundedRectangle(cornerRadius: corner, style: .continuous)
                         .fill(Color(white: 0.16))
@@ -477,7 +495,7 @@ private struct MusicPlayerView: View {
                 Image(systemName: "backward.fill").font(.system(size: 17.5, weight: .semibold)).foregroundStyle(.white)
             }
         case "play":
-            NotchButton(model: model, id: "play", action: { media.playPause() }) {
+            NotchButton(model: model, id: "play", side: 44, action: { media.playPause() }) {
                 Image(systemName: media.isPlaying ? "pause.fill" : "play.fill")
                     .contentTransition(.symbolEffect(.replace))
                     .font(.system(size: 27.5, weight: .semibold)).foregroundStyle(.white)
@@ -499,11 +517,18 @@ private struct OutputButton: View {
     @ObservedObject var audio: SystemAudio
     var body: some View {
         let open = model.activity == .musicExpanded(volumeRow: true)
-        NotchButton(model: model, id: "output", size: CGSize(width: 48, height: 46), corner: 15,
+        NotchButton(model: model, id: "output", side: 46, corner: 15,
                     action: { model.onOutput() }) {
-            Image(systemName: OutputMenu.symbol(for: audio.deviceName.isEmpty ? OutputMenu.currentName : audio.deviceName))
-                .font(.system(size: 18, weight: .regular))
-                .foregroundStyle(Color(white: open ? 0.5 : 0.48))
+            let name = audio.deviceName.isEmpty ? OutputMenu.currentName : audio.deviceName
+            if let mac = OutputMenu.macIcon(for: name) {
+                // This Mac's own picture (the one in About This Mac).
+                Image(nsImage: mac).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+                    .frame(width: 30, height: 30)
+            } else {
+                Image(systemName: OutputMenu.symbol(for: name))
+                    .font(.system(size: 18, weight: .regular))
+                    .foregroundStyle(Color(white: open ? 0.5 : 0.48))
+            }
         }
         .background(RoundedRectangle(cornerRadius: 15, style: .continuous)
             .fill(Color(white: 0.098)).opacity(open ? 1 : 0)
@@ -600,7 +625,7 @@ private struct VolumeRow: View {
         let y = g.size(.musicExpanded).height + 1
         let barWidth = width - 115
         ZStack(alignment: .topLeading) {
-            NotchButton(model: model, id: "volDown", size: CGSize(width: 26, height: 24), corner: 8,
+            NotchButton(model: model, id: "volDown", side: 26, corner: 8,
                         action: { audio.step(up: false, fine: false) }) {
                 Image(systemName: "speaker.fill").font(.system(size: 11)).foregroundStyle(Color(white: 0.36))
             }
@@ -611,7 +636,7 @@ private struct VolumeRow: View {
                 audio.set(Float(value))
             }
             .offset(x: 56, y: y - 11)
-            NotchButton(model: model, id: "volUp", size: CGSize(width: 26, height: 24), corner: 8,
+            NotchButton(model: model, id: "volUp", side: 26, corner: 8,
                         action: { audio.step(up: true, fine: false) }) {
                 Image(systemName: "speaker.wave.2.fill").font(.system(size: 11)).foregroundStyle(Color(white: 0.36))
             }

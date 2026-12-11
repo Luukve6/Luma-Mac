@@ -270,12 +270,44 @@ final class NotchStateManager {
         let needed = model.geometry.frame(around: [fromShape, toShape])
         panel.setFrame(current.union(needed), display: false)
         let animation = NotchAnimation.shape(from: fromShape, to: toShape, geometry: model.geometry)
-        withAnimation(animation) {
-            model.activity = target
-            model.setShape(toShape)
+        let to = model.geometry.size(toShape)
+        let from = model.size
+        let grows = to.width > from.width + 1 && to.height > from.height + 20
+        let shrinks = to.width < from.width - 1 && to.height < from.height - 20
+        if NotchAnimation.reduceMotion || !(grows || shrinks) {
+            withAnimation(animation) {
+                model.activity = target
+                model.setShape(toShape)
+            }
+        } else if grows {
+            // As Alcove: first a little wider on both sides, then down
+            // (and the rest of the width) in one spring.
+            let nudge = min(28, (to.width - from.width) * 0.3)
+            withAnimation(NotchAnimation.nudge) {
+                model.activity = target
+                model.width = from.width + nudge
+                model.height = from.height + 3
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + NotchAnimation.nudgeDelay) { [weak self] in
+                guard self?.settleGeneration == generation else { return }
+                withAnimation(animation) { model.setShape(toShape) }
+            }
+        } else {
+            // Back: up first, then in from both sides.
+            withAnimation(animation) {
+                model.activity = target
+                model.height = to.height
+                model.radius = model.geometry.radius(toShape)
+                model.ear = model.geometry.ear(toShape)
+                model.width = to.width + min(28, (from.width - to.width) * 0.3)
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + NotchAnimation.nudgeDelay * 1.6) { [weak self] in
+                guard self?.settleGeneration == generation else { return }
+                withAnimation(NotchAnimation.nudge) { model.setShape(toShape) }
+            }
         }
         // Once settled, shrink the window to the shape.
-        after(NotchAnimation.reduceMotion ? 0.3 : 0.9, "settle") { [weak self] in
+        after(NotchAnimation.reduceMotion ? 0.3 : 1.0, "settle") { [weak self] in
             guard let self, self.settleGeneration == generation, let panel = self.panel else { return }
             panel.setFrame(model.geometry.tightFrame(toShape), display: false)
         }
