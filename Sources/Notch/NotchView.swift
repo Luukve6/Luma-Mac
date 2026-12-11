@@ -172,7 +172,9 @@ struct IslandView: View {
                     .foregroundStyle(.white)
             } right: { EmptyView() }
         case .airpods(let info):
-            WingRow(geometry: g, shape: .compact) {
+            // As the iPhone: the pair turning on the left, the battery ring
+            // on the right, in the wide island.
+            WingRow(geometry: g, shape: .status, leftAlignment: .leading, rightAlignment: .trailing, outer: 10) {
                 TurningAirPods(symbol: info.symbol)
             } right: {
                 BatteryRing(level: info.battery)
@@ -786,13 +788,13 @@ private struct BatteryRing: View {
         let fraction = CGFloat(level ?? 0) / 100
         let color = AppleColors.battery(level)
         ZStack {
-            Circle().stroke(color.opacity(0.25), lineWidth: 3)
+            Circle().stroke(color.opacity(0.25), lineWidth: 3.5)
             Circle().trim(from: 0, to: appear.on ? fraction : 0)
-                .stroke(color, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .stroke(color, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }
-        .frame(width: 15, height: 15)
-        .frame(width: 18, height: 18)
+        .frame(width: 19, height: 19)
+        .frame(width: 24, height: 24)
         .onAppear { appear.start(.easeOut(duration: 0.7).delay(0.15)) }
     }
 }
@@ -813,18 +815,9 @@ final class AppearFlag: ObservableObject {
 private struct TurningAirPods: View {
     let symbol: String
     var body: some View {
-        if let buds = AirPodsArt.buds(for: symbol) {
-            TimelineView(.animation(paused: NotchAnimation.reduceMotion)) { context in
-                let t = context.date.timeIntervalSinceReferenceDate
-                HStack(spacing: -3) {
-                    Image(nsImage: buds.left).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
-                    Image(nsImage: buds.right).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
-                }
-                .frame(height: 19)
-                .rotation3DEffect(.degrees(NotchAnimation.reduceMotion ? 0 : (t * 150).truncatingRemainder(dividingBy: 360)),
-                                  axis: (x: 0, y: 1, z: 0), perspective: 0.5)
-            }
-            .frame(height: 24)
+        if symbol == "airpods.pro" || symbol == "airpods" {
+            AirPodsModelView(pro: symbol == "airpods.pro")
+                .frame(width: 44, height: 32)
         } else {
             SpinningSymbol(name: symbol)
         }

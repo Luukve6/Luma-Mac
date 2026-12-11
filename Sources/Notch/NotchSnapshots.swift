@@ -23,6 +23,18 @@ enum NotchSnapshots {
             ("lowbattery", .battery(.lowBattery, level: 9)),
             ("volume", .hud(.volume)),
         ]
+        // The 3D AirPods at a few angles (SceneKit views don't show in
+        // ImageRenderer, so the scene is rendered on its own).
+        let angles: [Float] = [0, 0.6, 1.4, 2.4, 3.3]
+        let frames = angles.map { AirPods3D.render(pro: true, angle: $0, size: CGSize(width: 240, height: 240)) }
+        let strip = NSImage(size: NSSize(width: 240 * CGFloat(frames.count), height: 240))
+        strip.lockFocus()
+        NSColor.black.setFill(); NSRect(origin: .zero, size: strip.size).fill()
+        for (k, f) in frames.enumerated() { f.draw(in: NSRect(x: CGFloat(k) * 240, y: 0, width: 240, height: 240)) }
+        strip.unlockFocus()
+        if let tiff = strip.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+            try? png.write(to: URL(fileURLWithPath: folder).appendingPathComponent("airpods3d.png"))
+        }
         for (name, activity) in cases {
             let model = IslandModel(geometry: geometry)
             model.activity = activity

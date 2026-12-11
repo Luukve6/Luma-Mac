@@ -121,29 +121,3 @@ final class LockScreenSpace {
         Log.core.debug("lock space add window \(number) result=\(result)")
     }
 }
-
-/// AirPods pictures: the product images macOS itself shows in its headphone
-/// settings, read at runtime from the system's own asset catalogs (nothing
-/// is copied into Luma). Risk: the catalogs live in private frameworks and
-/// a macOS update can rename or drop them. Fallback: nil, and the notch
-/// shows the SF Symbol instead.
-enum AirPodsArt {
-    private static let sources: [String: [(framework: String, left: String, right: String)]] = [
-        "airpods.pro": [("HeadphoneSettingsUI", "B788_airpod_left", "B788_airpod_right"),
-                        ("HeadphoneCommonUIKit", "B698-Left", "B698-Right")],
-        "airpods": [("HeadphoneCommonUIKit", "B768-Left", "B768-Right")],
-    ]
-    private static var cache: [String: (NSImage, NSImage)] = [:]
-
-    static func buds(for symbol: String) -> (left: NSImage, right: NSImage)? {
-        if let hit = cache[symbol] { return hit }
-        for source in sources[symbol] ?? [] {
-            guard let bundle = Bundle(path: "/System/Library/PrivateFrameworks/\(source.framework).framework"),
-                  let left = bundle.image(forResource: source.left),
-                  let right = bundle.image(forResource: source.right) else { continue }
-            cache[symbol] = (left, right)
-            return (left, right)
-        }
-        return nil
-    }
-}

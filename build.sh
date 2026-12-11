@@ -65,7 +65,7 @@ release() {
 
     # shellcheck disable=SC2086
     swiftc -O -wmo -target "$TARGET" -module-name "$APP" \
-        -framework AppKit -framework SwiftUI -framework ServiceManagement -framework ScreenCaptureKit -framework AVFoundation -framework Carbon -framework IOBluetooth -framework CoreAudio -framework AudioToolbox -framework IOKit \
+        -framework AppKit -framework SwiftUI -framework ServiceManagement -framework ScreenCaptureKit -framework AVFoundation -framework Carbon -framework IOBluetooth -framework CoreAudio -framework AudioToolbox -framework IOKit -framework SceneKit \
         -o "$BUNDLE/Contents/MacOS/$APP" $SOURCES
     strip -x "$BUNDLE/Contents/MacOS/$APP" 2>/dev/null || true
 
