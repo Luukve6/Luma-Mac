@@ -249,6 +249,48 @@ final class IslandController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.render() }
     }
 
+    // MARK: Hover
+
+    private var hoverGeneration = 0
+
+    /// Pointer on the island: the player opens after a short pause (so
+    /// passing through doesn't open it); off it, the player closes again.
+    func hover(_ inside: Bool) {
+        hoverGeneration += 1
+        let generation = hoverGeneration
+        guard let model else { return }
+        if inside {
+            guard model.mode == .music else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+                guard let self, self.hoverGeneration == generation, self.model?.mode == .music else { return }
+                self.expanded = true
+                self.render()
+            }
+        }
+    }
+
+    /// While the player is open: closes it 0.35 s after the pointer has
+    /// left it (tracking areas miss the exit when the window resizes under
+    /// the pointer, so the position is checked on mouse moves instead —
+    /// only while the player is open).
+    private func pointerMoved() {
+        guard expanded, let model, !OutputMenu.isShowing else { return }
+        let inside = model.geometry.islandRect(.musicExpanded).insetBy(dx: -4, dy: -4).contains(NSEvent.mouseLocation)
+        if inside { leaveGeneration += 1; leavePending = false; return }
+        guard !leavePending else { return }
+        leavePending = true
+        leaveGeneration += 1
+        let generation = leaveGeneration
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            guard let self, self.leaveGeneration == generation else { return }
+            self.leavePending = false
+            if !OutputMenu.isShowing { self.collapsePlayer() }
+        }
+    }
+
+    private var leaveGeneration = 0
+    private var leavePending = false
+
     // MARK: Clicks
 
     private func tapped() {
@@ -267,6 +309,13 @@ final class IslandController {
         if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
             self?.collapsePlayer()
         }) { monitors.append(m) }
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved, handler: { [weak self] _ in
+            self?.pointerMoved()
+        }) { monitors.append(m) }
+        if let m = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved, handler: { [weak self] event in
+            self?.pointerMoved()
+            return event
+        }) { monitors.append(m) }
         // Clicks in MacShift's own windows, including the island's margin.
         if let m = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] event in
             guard let self, let model = self.model else { return event }
@@ -284,6 +333,28 @@ final class IslandController {
     }
 }
 
+/// Takes the first click (MacShift is never active) and reports the
+/// pointer entering and leaving the island's window — which is sized to
+/// the island itself once it has settled.
+final class IslandHostingView<Content: View>: NSHostingView<Content> {
+    var onHover: (Bool) -> Void = { _ in }
+    private var area: NSTrackingArea?
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let area { removeTrackingArea(area) }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                  owner: self, userInfo: nil)
+        addTrackingArea(area)
+        self.area = area
+    }
+
+    override func mouseEntered(with event: NSEvent) { onHover(true) }
+    override func mouseExited(with event: NSEvent) { onHover(false) }
+}
+
 final class IslandPanel: NSPanel {
     init(model: IslandModel, spotify: SpotifyBridge) {
         super.init(contentRect: model.geometry.maxFrame, styleMask: [.borderless, .nonactivatingPanel],
@@ -297,8 +368,9 @@ final class IslandPanel: NSPanel {
         isReleasedWhenClosed = false
         animationBehavior = .none
         isMovable = false
-        let host = FirstClickHostingView(rootView: IslandView(model: model, spotify: spotify))
+        let host = IslandHostingView(rootView: IslandView(model: model, spotify: spotify))
         host.autoresizingMask = [.width, .height]
+        host.onHover = { inside in IslandController.shared.hover(inside) }
         contentView = host
     }
 

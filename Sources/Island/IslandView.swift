@@ -141,45 +141,52 @@ private struct Artwork: View {
     }
 }
 
-/// The open player: cover and titles, progress, and the controls.
+/// The open player, laid out to Alcove's measurements (pt, 345 × 175):
+/// cover 56 at 18/18, titles bottom-aligned 16 to its right, waveform
+/// 22 × 11 at 25.5 from the right, a 6 pt progress bar centred at y 93.75,
+/// and five controls centred at y 135, 65.5 apart.
 private struct MusicPlayer: View {
     @ObservedObject var spotify: SpotifyBridge
     let topInset: CGFloat
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .bottom, spacing: 16) {
                 Artwork(image: spotify.artwork, corner: 10).frame(width: 56, height: 56)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 1) {
                     Text(spotify.track?.name ?? "Not Playing")
-                        .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
                     Text(spotify.track?.artist ?? "Spotify")
-                        .font(.system(size: 13)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                        .font(.system(size: 13)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
                 }
+                .padding(.bottom, 2)
                 Spacer(minLength: 8)
-                WaveformBars(color: spotify.accent, playing: spotify.isPlaying).frame(width: 22, height: 16)
+                WaveformBars(color: spotify.accent, playing: spotify.isPlaying)
+                    .frame(width: 22, height: 11)
+                    .frame(height: 56, alignment: .top)
+                    .padding(.top, 22)
             }
-            .padding(.top, topInset)
+            .padding(.top, 18)
+            .padding(.leading, 18)
+            .padding(.trailing, 25.5)
 
-            ProgressRow(spotify: spotify).padding(.top, 12)
+            ProgressRow(spotify: spotify)
+                .frame(height: 14)
+                .padding(.top, 12.75)
+                .padding(.horizontal, 21.5)
 
-            HStack {
-                ControlButton(symbol: "shuffle", size: 15, dimmed: !spotify.shuffling) { spotify.toggleShuffle() }
-                Spacer()
-                ControlButton(symbol: "backward.fill", size: 20) { spotify.previous() }
-                Spacer()
-                ControlButton(symbol: spotify.isPlaying ? "pause.fill" : "play.fill", size: 26) { spotify.playPause() }
+            HStack(spacing: 0) {
+                ControlButton(symbol: "shuffle", size: 17, dimmed: !spotify.shuffling) { spotify.toggleShuffle() }
+                ControlButton(symbol: "backward.fill", size: 21) { spotify.previous() }
+                ControlButton(symbol: spotify.isPlaying ? "pause.fill" : "play.fill", size: 28) { spotify.playPause() }
                     .contentTransition(.symbolEffect(.replace))
-                Spacer()
-                ControlButton(symbol: "forward.fill", size: 20) { spotify.next() }
-                Spacer()
+                ControlButton(symbol: "forward.fill", size: 21) { spotify.next() }
                 OutputButton()
             }
-            .padding(.top, 10)
-            .padding(.horizontal, 4)
+            .padding(.top, 18.25)
+            .padding(.leading, 8.75)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 22)
     }
 }
 
@@ -192,7 +199,7 @@ private struct ProgressRow: View {
             let duration = max(1, spotify.track?.duration ?? 1)
             let position = spotify.currentPosition(at: context.date)
             HStack(spacing: 10) {
-                Text(Self.time(position)).frame(width: 36, alignment: .leading)
+                Text(Self.time(position)).lineLimit(1).fixedSize()
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color.white.opacity(0.2))
@@ -207,10 +214,10 @@ private struct ProgressRow: View {
                         spotify.seek(to: Double(fraction) * duration)
                     })
                 }
-                .frame(height: 14)
-                Text("-" + Self.time(max(0, duration - position))).frame(width: 40, alignment: .trailing)
+.frame(height: 14)
+                Text("-" + Self.time(max(0, duration - position))).lineLimit(1).fixedSize()
             }
-            .font(.system(size: 11, weight: .medium).monospacedDigit())
+            .font(.system(size: 10, weight: .medium).monospacedDigit())
             .foregroundStyle(.white.opacity(0.55))
         }
     }
@@ -232,7 +239,7 @@ private struct ControlButton: View {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: .semibold))
                 .foregroundStyle(.white.opacity(dimmed ? 0.35 : 1))
-                .frame(width: 36, height: 32)
+                .frame(width: 65.5, height: 32)
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
@@ -255,9 +262,9 @@ private struct OutputButton: View {
             OutputMenu.shared.show()
         } label: {
             Image(systemName: OutputMenu.symbol(for: OutputMenu.currentName))
-                .font(.system(size: 17, weight: .regular))
-                .foregroundStyle(.white.opacity(0.6))
-                .frame(width: 36, height: 32)
+                .font(.system(size: 20, weight: .regular))
+                .foregroundStyle(.white.opacity(0.45))
+                .frame(width: 65.5, height: 32)
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
@@ -266,6 +273,8 @@ private struct OutputButton: View {
 
 final class OutputMenu: NSObject {
     static let shared = OutputMenu()
+    /// True while the menu is up (the player must not close under it).
+    private(set) static var isShowing = false
 
     static var currentName: String {
         let id = AudioOutputs.defaultDevice
@@ -293,7 +302,9 @@ final class OutputMenu: NSObject {
             item.image = NSImage(systemSymbolName: Self.symbol(for: device.name), accessibilityDescription: nil)
             menu.addItem(item)
         }
-        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        Self.isShowing = true
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)   // returns when the menu closes
+        Self.isShowing = false
     }
 
     @objc private func pick(_ item: NSMenuItem) {

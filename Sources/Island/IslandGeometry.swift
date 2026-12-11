@@ -15,8 +15,9 @@ struct IslandGeometry: Equatable {
     let screenTop: CGFloat
 
     static let margin: CGFloat = 24
-    static let expandedWidth: CGFloat = 380
-    static let expandedContentHeight: CGFloat = 160
+    /// Open player, measured from Alcove on a 13" MacBook Air (pt).
+    static let expandedWidth: CGFloat = 345
+    static let expandedContentHeight: CGFloat = 175
 
     var h: CGFloat { notch.height }
 
@@ -27,15 +28,15 @@ struct IslandGeometry: Equatable {
         case .airpods: return CGSize(width: notch.width + 2 * (h + 34), height: h)
         case .unlock: return CGSize(width: notch.width + 2 * (h + 2), height: h)
         case .musicExpanded:
-            return CGSize(width: max(Self.expandedWidth, notch.width + 160),
-                          height: max(Self.expandedContentHeight, h + 128))
+            return CGSize(width: max(Self.expandedWidth, notch.width + 120),
+                          height: max(Self.expandedContentHeight, h + 143))
         }
     }
 
     func radius(_ shape: IslandShape) -> CGFloat {
         switch shape {
         case .collapsed: return min(10, h / 3)
-        case .musicExpanded: return 34
+        case .musicExpanded: return 36
         default: return min(14, h / 2)
         }
     }
@@ -43,7 +44,7 @@ struct IslandGeometry: Equatable {
     func ear(_ shape: IslandShape) -> CGFloat {
         switch shape {
         case .collapsed: return 4
-        case .musicExpanded: return 12
+        case .musicExpanded: return 16
         default: return 8
         }
     }

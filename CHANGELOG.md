@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.1 — 2026-12-11
+
+### Changed
+- Notch Island player now uses Alcove's measurements: 345 × 175 pt, 36 pt corners; cover 56 pt at 18/18, titles 14/13 pt, 6 pt progress bar, controls 65.5 pt apart.
+- Hovering the Spotify activity opens the player (after 0.12 s); moving the pointer off it closes it again (after 0.35 s). Clicking still works. The pointer is only watched while the player is open.
+
 ## 1.6.0 — 2026-12-11
 
 ### Added
