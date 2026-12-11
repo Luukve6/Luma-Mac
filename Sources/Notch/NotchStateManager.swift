@@ -451,9 +451,35 @@ final class IslandHostingView<Content: View>: NSHostingView<Content> {
         self.area = area
     }
 
-    override func mouseEntered(with event: NSEvent) { onHover(true) }
-    override func mouseExited(with event: NSEvent) { onHover(false) }
-    override func mouseMoved(with event: NSEvent) { onHover(true) }
+    var onPointer: (CGPoint?) -> Void = { _ in }
+
+    /// The pointer in top-left view coordinates (SwiftUI's global space).
+    private func point(_ event: NSEvent) -> CGPoint {
+        let p = convert(event.locationInWindow, from: nil)
+        return isFlipped ? p : CGPoint(x: p.x, y: bounds.height - p.y)
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        super.mouseEntered(with: event)
+        guard event.trackingArea === area else { return }
+        onHover(true)
+        onPointer(point(event))
+    }
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        guard event.trackingArea === area else { return }
+        onHover(false)
+        onPointer(nil)
+    }
+    override func mouseMoved(with event: NSEvent) {
+        super.mouseMoved(with: event)
+        onHover(true)
+        onPointer(point(event))
+    }
+    override func mouseDragged(with event: NSEvent) {
+        super.mouseDragged(with: event)
+        onPointer(point(event))
+    }
 }
 
 /// Borderless, transparent, non-activating: it never takes focus or key
@@ -475,6 +501,7 @@ final class IslandPanel: NSPanel {
         let host = IslandHostingView(rootView: IslandView(model: model, media: media, camera: camera))
         host.autoresizingMask = [.width, .height]
         host.onHover = { inside in NotchStateManager.shared.hover(inside) }
+        host.onPointer = { [weak model] point in model?.pointer(at: point) }
         contentView = host
     }
 

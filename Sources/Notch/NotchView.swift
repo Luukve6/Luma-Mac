@@ -76,8 +76,35 @@ final class IslandModel: ObservableObject {
         ear = geometry.ear(shape)
     }
 
-    func hover(_ id: String, _ inside: Bool) {
-        if inside { hovered = id } else if hovered == id { hovered = nil }
+    /// Where each control is, in the window's top-left coordinates. Luma is
+    /// never the active app, where SwiftUI's own hover tracking is
+    /// unreliable, so the window finds the control under the pointer
+    /// itself on every mouse move (see `pointer(at:)`).
+    var hoverRects: [String: CGRect] = [:]
+
+    func pointer(at point: CGPoint?) {
+        var id: String?
+        if let point {
+            id = hoverRects.first { $0.value.contains(point) }?.key
+        }
+        if id != hovered { hovered = id }
+    }
+}
+
+/// Collects the controls' frames for the window's own hover tracking.
+struct HoverRectsKey: PreferenceKey {
+    static var defaultValue: [String: CGRect] = [:]
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+        value.merge(nextValue()) { _, new in new }
+    }
+}
+
+extension View {
+    /// Registers this view's frame as hover target `id`.
+    func hoverTarget(_ id: String) -> some View {
+        background(GeometryReader { g in
+            Color.clear.preference(key: HoverRectsKey.self, value: [id: g.frame(in: .global)])
+        })
     }
 }
 
@@ -107,6 +134,7 @@ struct IslandView: View {
         .shadow(color: .black.opacity(model.activity.isPlayer || model.activity == .selfie ? 0.5 : 0), radius: 14, y: 6)
         .onTapGesture { model.onTap() }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .onPreferenceChange(HoverRectsKey.self) { rects in model.hoverRects = rects }
     }
 
     @ViewBuilder private var content: some View {
@@ -246,7 +274,7 @@ struct NotchButton<Label: View>: View {
                 .contentShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
         }
         .buttonStyle(PressStyle())
-        .onHover { model.hover(id, $0) }
+        .hoverTarget(id)
     }
 }
 
@@ -281,7 +309,7 @@ struct NotchSlider: View {
         .animation(NotchAnimation.hover, value: lit)
         .frame(height: 22)
         .contentShape(Rectangle())
-        .onHover { model.hover(id, $0) }
+        .hoverTarget(id)
         .gesture(DragGesture(minimumDistance: 0)
             .onChanged { onChange(Double($0.location.x / width), false) }
             .onEnded { onChange(Double($0.location.x / width), true) })
@@ -401,44 +429,49 @@ private struct MusicPlayerView: View {
         .frame(width: width, height: model.geometry.size(.musicExpanded).height, alignment: .topLeading)
     }
 
-    /// Shuffle · previous · play · next · (repeat) · output, evenly between
-    /// Alcove's outer centres; buttons the player can't serve are left out.
+    /// Five fixed places: play exactly in the middle with previous and
+    /// next beside it, one extra on each side (shuffle left, output right).
+    /// A button the player can't serve leaves its place empty, so the
+    /// middle three never move.
     @ViewBuilder private func controls(width: CGFloat, caps: MediaCapabilities, y: CGFloat) -> some View {
-        let slots = slotIDs(caps)
-        let first: CGFloat = 41.5, last = width - 42
-        let step = slots.count > 1 ? (last - first) / CGFloat(slots.count - 1) : 0
-        ForEach(Array(slots.enumerated()), id: \.element) { index, slot in
+        let first: CGFloat = 41.5
+        let mid = width / 2
+        let step = (mid - first) / 2
+        ForEach(slotIDs(caps), id: \.self) { slot in
             control(slot)
-                .position(x: first + CGFloat(index) * step, y: y)
+                .position(x: mid + CGFloat(Self.place[slot] ?? 0) * step, y: y)
         }
     }
+
+    private static let place: [String: Int] = ["shuffle": -2, "previous": -1, "play": 0, "next": 1, "output": 2]
 
     private func slotIDs(_ caps: MediaCapabilities) -> [String] {
         var ids: [String] = []
         if caps.contains(.shuffle) { ids.append("shuffle") }
-        if caps.contains(.skip) { ids.append("previous") }
-        ids.append("play")
-        if caps.contains(.skip) { ids.append("next") }
-        if caps.contains(.repeatMode) { ids.append("repeat") }
-        ids.append("output")
-        return ids
+        if caps.contains(.skip) { ids += ["previous", "next"] }
+        return ids + ["play", "output"]
     }
 
     @ViewBuilder private func control(_ slot: String) -> some View {
         switch slot {
         case "shuffle":
+            // Greyed out and inactive while the player itself doesn't allow
+            // shuffle (Spotify for autoplay, for example).
+            let available = media.shuffleAvailable
             ZStack {
-                NotchButton(model: model, id: "shuffle", action: { media.toggleShuffle() }) {
+                NotchButton(model: model, id: "shuffle", showsHover: available, action: { media.toggleShuffle() }) {
                     Image(systemName: "shuffle").font(.system(size: 17.5, weight: .semibold))
-                        .foregroundStyle(Color(white: media.shuffling ? 0.62 : 0.24))
+                        .foregroundStyle(Color(white: !available ? 0.13 : media.shuffling ? 0.62 : 0.24))
                 }
+                .disabled(!available)
                 // Alcove marks shuffle with a dot under the icon.
                 Circle().fill(Color(white: 0.5)).frame(width: 3, height: 3)
                     .offset(y: 10)
-                    .opacity(media.shuffling ? 1 : 0)
+                    .opacity(media.shuffling && available ? 1 : 0)
                     .animation(.easeOut(duration: 0.2), value: media.shuffling)
                     .allowsHitTesting(false)
             }
+            .help(available ? "Shuffle" : "Spotify doesn't allow shuffle for what is playing now")
         case "previous":
             NotchButton(model: model, id: "previous", action: { media.previous() }) {
                 Image(systemName: "backward.fill").font(.system(size: 17.5, weight: .semibold)).foregroundStyle(.white)
@@ -452,13 +485,6 @@ private struct MusicPlayerView: View {
         case "next":
             NotchButton(model: model, id: "next", action: { media.next() }) {
                 Image(systemName: "forward.fill").font(.system(size: 17.5, weight: .semibold)).foregroundStyle(.white)
-            }
-        case "repeat":
-            NotchButton(model: model, id: "repeat", action: { media.cycleRepeat() }) {
-                Image(systemName: media.repeatMode == .one ? "repeat.1" : "repeat")
-                    .contentTransition(.symbolEffect(.replace))
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Color(white: media.repeatMode == .off ? 0.24 : 0.62))
             }
         default:
             OutputButton(model: model, audio: SystemAudio.shared)
