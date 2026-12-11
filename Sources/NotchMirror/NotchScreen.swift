@@ -1,6 +1,6 @@
 //
 //  NotchScreen.swift
-//  MacShift
+//  Luma
 //
 //  Finds the built-in display and its notch. With the lid closed there is no
 //  built-in display; the mirror then opens under the top edge of the main

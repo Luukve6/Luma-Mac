@@ -1,6 +1,6 @@
 //
 //  SettingsView.swift
-//  MacShift
+//  Luma
 //
 //  Native SwiftUI settings: sidebar + grouped forms, SF Symbols, system
 //  materials. On macOS 26+ the sidebar and controls pick up Liquid Glass
@@ -43,7 +43,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
 /// View state for the settings window. (Held in an ObservableObject rather
 /// than @State: the @State macro plugin ships only with full Xcode, and
-/// MacShift builds with the Command Line Tools alone.)
+/// Luma builds with the Command Line Tools alone.)
 final class SettingsNavigation: ObservableObject {
     @Published var pane: SettingsPane? = .general
     @Published var launchAtLogin = LoginItem.isEnabled
@@ -104,7 +104,7 @@ private struct PermissionBanner: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Accessibility permission required")
                             .font(.headline)
-                        Text("This tweak is paused until MacShift is allowed under Privacy & Security → Accessibility.")
+                        Text("This tweak is paused until Luma is allowed under Privacy & Security → Accessibility.")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
@@ -151,7 +151,7 @@ private struct GeneralPane: View {
                 }
                 Toggle("Show menu bar icon", isOn: $settings.showMenuBarIcon)
                 if !settings.showMenuBarIcon {
-                    Explanation(text: "MacShift keeps running. Open MacShift from Applications or Spotlight to return to these settings.")
+                    Explanation(text: "Luma keeps running. Open Luma from Applications or Spotlight to return to these settings.")
                 }
             }
 
@@ -164,12 +164,12 @@ private struct GeneralPane: View {
                 HStack {
                     Button("Reset Settings…") { ui.confirmReset = true }
                     Spacer()
-                    Button("Quit MacShift") { NSApp.terminate(nil) }
+                    Button("Quit Luma") { NSApp.terminate(nil) }
                 }
             }
         }
         .onAppear { ui.refreshLoginItem() }
-        .confirmationDialog("Reset all MacShift settings?", isPresented: $ui.confirmReset) {
+        .confirmationDialog("Reset all Luma settings?", isPresented: $ui.confirmReset) {
             Button("Reset", role: .destructive) { settings.resetToDefaults() }
         } message: {
             Text("All tweaks return to their default state. Permissions and the login item are not changed.")
@@ -252,7 +252,7 @@ private struct SwitcherPane: View {
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: "rectangle.dashed.badge.record")
                             .foregroundStyle(.orange)
-                        Explanation(text: "Previews need the Screen Recording permission. Until then the switcher shows app icons and window titles. macOS applies the permission after MacShift is reopened.")
+                        Explanation(text: "Previews need the Screen Recording permission. Until then the switcher shows app icons and window titles. macOS applies the permission after Luma is reopened.")
                         Spacer()
                         Button("Grant…") { permissions.requestScreenRecording() }
                     }
@@ -277,7 +277,7 @@ private struct SwitcherPane: View {
             } footer: {
                 Explanation(text: replacesCommandTab
                     ? "Not used while the window switcher replaces ⌘⇥: it brings back exactly the window you pick."
-                    : "The native app switcher is not replaced. When you switch to an app that only has minimized windows, MacShift brings back the one you minimized last and gives it focus. When the app has no window at all, MacShift asks it to open one, like clicking its Dock icon. A window you just minimized from the Dock is never reopened.")
+                    : "The native app switcher is not replaced. When you switch to an app that only has minimized windows, Luma brings back the one you minimized last and gives it focus. When the app has no window at all, Luma asks it to open one, like clicking its Dock icon. A window you just minimized from the Dock is never reopened.")
             }
         }
         .onAppear { permissions.refresh() }
@@ -555,7 +555,7 @@ private struct PermissionsPane: View {
                     }
                 }
             } footer: {
-                Explanation(text: "MacShift needs nothing else: no Input Monitoring, no network access. Nothing ever leaves your Mac.")
+                Explanation(text: "Luma needs nothing else: no Input Monitoring, no network access. Nothing ever leaves your Mac.")
             }
         }
         .onAppear { permissions.refresh() }
@@ -575,8 +575,9 @@ private struct AboutPane: View {
                         .resizable()
                         .frame(width: 64, height: 64)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("MacShift").font(.title2.weight(.semibold))
-                        Text("Version \(AppInfo.version) (\(AppInfo.build))")
+                        Text(Brand.productName).font(.title2.weight(.semibold))
+                        Text(Brand.tagline).foregroundStyle(.secondary)
+                        Text("Version \(AppInfo.version) (\(AppInfo.build)) · \(Brand.developer)")
                             .foregroundStyle(.secondary)
                         Label(AppInfo.isNativeAppleSilicon ? "Native Apple Silicon" : AppInfo.architecture,
                               systemImage: AppInfo.isNativeAppleSilicon ? "cpu" : "exclamationmark.triangle")
@@ -587,7 +588,7 @@ private struct AboutPane: View {
                 .padding(.vertical, 4)
             }
             Section("Licenses & Credits") {
-                Explanation(text: "MacShift is MIT licensed.\nDock click handling is derived from WinDock — © 2026 L2M Group Ltd., MIT License.\n⌘⇥ restore and Dock hit-testing ideas from mac-command-reopen — © 2025 Chen, MIT License.\nFull license texts are included in the app bundle (Contents/Resources/LICENSE).")
+                Explanation(text: "\(Brand.productName) \(Brand.copyright). MIT licensed.\nDock click handling is derived from WinDock — © 2026 L2M Group Ltd., MIT License.\n⌘⇥ restore and Dock hit-testing ideas from mac-command-reopen — © 2025 Chen, MIT License.\nFull license texts are included in the app bundle (Contents/Resources/LICENSE).")
             }
             Section("Diagnostics") {
                 Text(ui.diagnostics)

@@ -1,6 +1,6 @@
 //
 //  ThumbnailProvider.swift
-//  MacShift
+//  Luma
 //
 //  Window previews through ScreenCaptureKit, the public API for capturing
 //  other apps' windows. It requires the Screen Recording permission; without

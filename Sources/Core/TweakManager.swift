@@ -1,6 +1,6 @@
 //
 //  TweakManager.swift
-//  MacShift
+//  Luma
 //
 //  The central lifecycle manager. It owns every tweak and is the only place
 //  that starts or stops them, by reconciling three inputs:
@@ -61,7 +61,7 @@ final class TweakManager: ObservableObject {
     func diagnostics() -> String {
         let info = ProcessInfo.processInfo
         var lines = [
-            "MacShift \(AppInfo.version) (\(AppInfo.build))",
+            "Luma \(AppInfo.version) (\(AppInfo.build))",
             "macOS \(info.operatingSystemVersionString)",
             "Architecture: \(AppInfo.architecture)",
             "Accessibility: \(permissions.accessibilityGranted ? "granted" : "not granted")",

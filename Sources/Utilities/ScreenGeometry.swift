@@ -1,6 +1,6 @@
 //
 //  ScreenGeometry.swift
-//  MacShift
+//  Luma
 //
 //  Conversions between AppKit (bottom-left origin) and Quartz/AX
 //  (top-left origin) global coordinates, plus maximize-frame math.
@@ -51,7 +51,7 @@ enum ScreenGeometry {
     }
 
     /// A sensible "restored" frame when no original frame is known (for
-    /// example a window that was already maximized before MacShift started).
+    /// example a window that was already maximized before Luma started).
     static func defaultRestoredFrame(in visible: CGRect) -> CGRect {
         visible.insetBy(dx: visible.width * 0.15, dy: visible.height * 0.12).integral
     }

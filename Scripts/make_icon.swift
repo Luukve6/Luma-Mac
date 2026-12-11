@@ -1,121 +1,115 @@
-// make_icon.swift — draws the MacShift app icon with CoreGraphics.
-// Usage: swift Scripts/make_icon.swift <output.png>   (1024×1024 PNG)
 //
-// Design: midnight graphite tile with a soft metallic sheen; two stylised
-// overlapping windows; a diagonal "shift" arrow expanding the front window.
+//  make_icon.swift
+//  Luma
+//
+//  Draws the Luma app icon (the logo without its word mark) as vectors:
+//  a black macOS squircle with a softly lit "L". Usage:
+//
+//      swift Scripts/make_icon.swift out.png [size]
+//
+//  The geometry matches docs/brand/luma-icon.svg.
+//
 
 import AppKit
-import CoreGraphics
 
-let size: CGFloat = 1024
-let output = CommandLine.arguments.dropFirst().first ?? "AppIcon.png"
+let out = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "icon_1024.png"
+let px = CommandLine.arguments.count > 2 ? Int(CommandLine.arguments[2])! : 1024
+let s = CGFloat(px) / 1024
 
-let space = CGColorSpace(name: CGColorSpace.displayP3)!
-let ctx = CGContext(data: nil, width: Int(size), height: Int(size), bitsPerComponent: 8, bytesPerRow: 0,
-                    space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px, bitsPerSample: 8,
+                           samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                           bytesPerRow: 0, bitsPerPixel: 0)!
+NSGraphicsContext.saveGraphicsState()
+NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+let ctx = NSGraphicsContext.current!.cgContext
+// Top-left origin, 1024-unit canvas.
+ctx.translateBy(x: 0, y: CGFloat(px))
+ctx.scaleBy(x: s, y: -s)
 
-func color(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1) -> CGColor {
-    CGColor(colorSpace: space, components: [r, g, b, a])!
+/// macOS icon grid: 824 pt squircle centred on 1024, continuous corners.
+func squircle(_ r: CGRect, radius: CGFloat) -> CGPath {
+    NSBezierPath(roundedRect: r, xRadius: radius, yRadius: radius).cgPath
 }
 
-func roundedRect(_ rect: CGRect, _ radius: CGFloat) -> CGPath {
-    CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
-}
-
-// macOS icon grid: 824pt tile centred in 1024 canvas.
 let tile = CGRect(x: 100, y: 100, width: 824, height: 824)
-let tilePath = roundedRect(tile, 186)
 
 // Drop shadow under the tile.
 ctx.saveGState()
-ctx.setShadow(offset: CGSize(width: 0, height: -12), blur: 28, color: color(0, 0, 0, 0.35))
-ctx.addPath(tilePath)
-ctx.setFillColor(color(0.10, 0.11, 0.14))
+ctx.setShadow(offset: CGSize(width: 0, height: 10), blur: 28, color: NSColor.black.withAlphaComponent(0.35).cgColor)
+ctx.addPath(squircle(tile, radius: 186))
+ctx.setFillColor(NSColor.black.cgColor)
 ctx.fillPath()
 ctx.restoreGState()
 
-// Tile body: midnight → graphite vertical gradient.
+// Tile: near-black with a faint lift at the top.
 ctx.saveGState()
-ctx.addPath(tilePath)
+ctx.addPath(squircle(tile, radius: 186))
 ctx.clip()
-let body = CGGradient(colorsSpace: space, colors: [
-    color(0.22, 0.24, 0.30), color(0.11, 0.12, 0.16), color(0.06, 0.07, 0.10),
-] as CFArray, locations: [0, 0.55, 1])!
-ctx.drawLinearGradient(body, start: CGPoint(x: 512, y: tile.maxY), end: CGPoint(x: 512, y: tile.minY), options: [])
-
-// Metallic sheen: a soft diagonal highlight band.
-let sheen = CGGradient(colorsSpace: space, colors: [
-    color(1, 1, 1, 0.0), color(1, 1, 1, 0.07), color(1, 1, 1, 0.0),
-] as CFArray, locations: [0.3, 0.5, 0.7])!
-ctx.drawLinearGradient(sheen, start: CGPoint(x: tile.minX, y: tile.maxY), end: CGPoint(x: tile.maxX, y: tile.minY), options: [])
-ctx.restoreGState()
-
-// Inner rim light.
-ctx.addPath(roundedRect(tile.insetBy(dx: 2, dy: 2), 184))
-ctx.setStrokeColor(color(1, 1, 1, 0.12))
-ctx.setLineWidth(4)
+let tileGradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [
+    NSColor(white: 0.11, alpha: 1).cgColor, NSColor(white: 0.035, alpha: 1).cgColor] as CFArray, locations: [0, 1])!
+ctx.drawLinearGradient(tileGradient, start: CGPoint(x: 512, y: 100), end: CGPoint(x: 512, y: 924), options: [])
+// Hairline highlight along the top edge.
+ctx.addPath(squircle(tile.insetBy(dx: 1.5, dy: 1.5), radius: 185))
+ctx.setStrokeColor(NSColor(white: 1, alpha: 0.08).cgColor)
+ctx.setLineWidth(3)
 ctx.strokePath()
-
-// Back window: outline only, offset up-left.
-let back = CGRect(x: 228, y: 432, width: 400, height: 300)
-ctx.addPath(roundedRect(back, 44))
-ctx.setFillColor(color(1, 1, 1, 0.06))
-ctx.fillPath()
-ctx.addPath(roundedRect(back, 44))
-ctx.setStrokeColor(color(0.78, 0.81, 0.88, 0.55))
-ctx.setLineWidth(14)
-ctx.strokePath()
-
-// Front window: brushed-silver panel with title bar.
-let front = CGRect(x: 360, y: 272, width: 440, height: 330)
-ctx.saveGState()
-ctx.setShadow(offset: CGSize(width: 0, height: -10), blur: 30, color: color(0, 0, 0, 0.45))
-ctx.addPath(roundedRect(front, 48))
-ctx.setFillColor(color(0.85, 0.87, 0.91))
-ctx.fillPath()
-ctx.restoreGState()
-ctx.saveGState()
-ctx.addPath(roundedRect(front, 48))
-ctx.clip()
-let metal = CGGradient(colorsSpace: space, colors: [
-    color(0.97, 0.98, 1.0), color(0.80, 0.83, 0.88), color(0.70, 0.73, 0.79),
-] as CFArray, locations: [0, 0.6, 1])!
-ctx.drawLinearGradient(metal, start: CGPoint(x: 0, y: front.maxY), end: CGPoint(x: 0, y: front.minY), options: [])
-// Title bar separator.
-ctx.setFillColor(color(0.10, 0.12, 0.16, 0.12))
-ctx.fill(CGRect(x: front.minX, y: front.maxY - 74, width: front.width, height: 4))
 ctx.restoreGState()
 
-// Neutral "traffic light" dots (monochrome: no Apple UI imitation).
-for i in 0..<3 {
-    let d: CGFloat = 26
-    let x = front.minX + 40 + CGFloat(i) * 42
-    ctx.setFillColor(color(0.30, 0.33, 0.40, i == 2 ? 0.9 : 0.45))
-    ctx.fillEllipse(in: CGRect(x: x, y: front.maxY - 50, width: d, height: d))
+// The "L": a thick stroke with round ends and a rounded inner corner.
+func lPath() -> CGPath {
+    let p = CGMutablePath()
+    let w: CGFloat = 112          // stroke thickness
+    let x0: CGFloat = 318, y0: CGFloat = 288   // top of the stem (left edge, top)
+    let bottom: CGFloat = 736, right: CGFloat = 722
+    let r = w / 2
+    // Stem with a round top, foot with a round end, soft outer corner.
+    p.move(to: CGPoint(x: x0, y: y0 + r))
+    p.addArc(center: CGPoint(x: x0 + r, y: y0 + r), radius: r, startAngle: .pi, endAngle: 0, clockwise: false)
+    p.addLine(to: CGPoint(x: x0 + w, y: bottom - w - 18))
+    p.addQuadCurve(to: CGPoint(x: x0 + w + 18, y: bottom - w), control: CGPoint(x: x0 + w, y: bottom - w))
+    p.addLine(to: CGPoint(x: right - r, y: bottom - w))
+    p.addArc(center: CGPoint(x: right - r, y: bottom - r), radius: r, startAngle: -.pi / 2, endAngle: .pi / 2, clockwise: false)
+    p.addLine(to: CGPoint(x: x0 + 40, y: bottom))
+    p.addQuadCurve(to: CGPoint(x: x0, y: bottom - 40), control: CGPoint(x: x0, y: bottom))
+    p.closeSubpath()
+    return p
 }
+let L = lPath()
 
-// Shift arrow: from the window centre to its upper-right corner, extending
-// beyond it — "maximize / shift".
+// Outer glow: light spilling onto the tile.
 ctx.saveGState()
-ctx.setLineCap(.round)
-ctx.setLineJoin(.round)
-let accent = color(0.30, 0.62, 1.0)
-ctx.setStrokeColor(accent)
-ctx.setShadow(offset: .zero, blur: 18, color: color(0.30, 0.62, 1.0, 0.55))
-ctx.setLineWidth(34)
-let start = CGPoint(x: 520, y: 380)
-let tip = CGPoint(x: 718, y: 548)
-ctx.move(to: start)
-ctx.addLine(to: tip)
-ctx.strokePath()
-ctx.move(to: CGPoint(x: tip.x - 118, y: tip.y))
-ctx.addLine(to: tip)
-ctx.addLine(to: CGPoint(x: tip.x, y: tip.y - 118))
-ctx.strokePath()
+ctx.addPath(squircle(tile, radius: 186))
+ctx.clip()
+ctx.setShadow(offset: .zero, blur: 46, color: NSColor(calibratedRed: 0.82, green: 0.86, blue: 1, alpha: 0.55).cgColor)
+ctx.addPath(L)
+ctx.setFillColor(NSColor(white: 0.07, alpha: 1).cgColor)
+ctx.fillPath()
 ctx.restoreGState()
 
-let image = ctx.makeImage()!
-let rep = NSBitmapImageRep(cgImage: image)
-let data = rep.representation(using: .png, properties: [:])!
-try! data.write(to: URL(fileURLWithPath: output))
-print("wrote \(output)")
+// Body: dark centre, light gathering towards the edges (inner glow).
+ctx.saveGState()
+ctx.addPath(L)
+ctx.clip()
+let body = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [
+    NSColor(calibratedRed: 0.36, green: 0.37, blue: 0.43, alpha: 1).cgColor,
+    NSColor(calibratedRed: 0.08, green: 0.08, blue: 0.1, alpha: 1).cgColor] as CFArray, locations: [0, 1])!
+ctx.drawLinearGradient(body, start: CGPoint(x: 330, y: 300), end: CGPoint(x: 700, y: 600), options: [.drawsAfterEndLocation])
+for (width, blur, alpha) in [(10.0, 34.0, 0.85), (4.0, 10.0, 0.95)] as [(CGFloat, CGFloat, CGFloat)] {
+    ctx.saveGState()
+    ctx.setShadow(offset: .zero, blur: blur, color: NSColor(calibratedRed: 0.93, green: 0.95, blue: 1, alpha: alpha).cgColor)
+    ctx.addPath(L)
+    ctx.setStrokeColor(NSColor(calibratedRed: 0.95, green: 0.96, blue: 1, alpha: alpha).cgColor)
+    ctx.setLineWidth(width)
+    ctx.strokePath()
+    ctx.restoreGState()
+}
+ctx.restoreGState()
+
+// Crisp rim.
+ctx.addPath(L)
+ctx.setStrokeColor(NSColor(white: 1, alpha: 0.55).cgColor)
+ctx.setLineWidth(2)
+ctx.strokePath()
+
+NSGraphicsContext.restoreGraphicsState()
+try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: out))

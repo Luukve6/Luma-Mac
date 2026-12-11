@@ -1,6 +1,6 @@
 //
 //  MaximizePlanner.swift
-//  MacShift
+//  Luma
 //
 //  Pure logic for the green button: decide whether a click maximizes,
 //  restores, or goes native fullscreen, and which frame to apply. Unit tested.
@@ -28,7 +28,7 @@ enum MaximizePlanner {
     /// - Parameters:
     ///   - current: the window frame now (AX coordinates).
     ///   - target: the screen's visible frame (AX coordinates).
-    ///   - saved: the frame MacShift remembered before maximizing, if any.
+    ///   - saved: the frame Luma remembered before maximizing, if any.
     ///   - secondClick: what a click on an already maximized window does.
     ///   - option: ⌥ held. On a normal window it goes fullscreen right away;
     ///     on a maximized window it does the other of fullscreen/restore, so

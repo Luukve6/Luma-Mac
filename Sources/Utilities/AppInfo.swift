@@ -1,6 +1,6 @@
 //
 //  AppInfo.swift
-//  MacShift
+//  Luma
 //
 
 import Foundation

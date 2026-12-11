@@ -1,6 +1,6 @@
 //
 //  PermissionMonitor.swift
-//  MacShift
+//  Luma
 //
 //  Tracks the Accessibility (TCC) grant without polling:
 //    • the system posts "com.apple.accessibility.api" (distributed) whenever
@@ -53,7 +53,7 @@ final class PermissionMonitor: ObservableObject {
         onChange?(now)
     }
 
-    /// Shows the system prompt (adds MacShift to the list) and opens the pane.
+    /// Shows the system prompt (adds Luma to the list) and opens the pane.
     func requestAccessibility() {
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(options)
@@ -66,8 +66,8 @@ final class PermissionMonitor: ObservableObject {
         }
     }
 
-    /// Adds MacShift to the Screen Recording list (system prompt, once) and
-    /// opens the pane. macOS applies a new grant after MacShift restarts.
+    /// Adds Luma to the Screen Recording list (system prompt, once) and
+    /// opens the pane. macOS applies a new grant after Luma restarts.
     func requestScreenRecording() {
         if !CGRequestScreenCaptureAccess() {
             openScreenRecordingSettings()

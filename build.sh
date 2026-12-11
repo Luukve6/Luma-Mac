@@ -1,8 +1,8 @@
 #!/bin/bash
 #
-# MacShift — reproducible build script.
+# Luma Tools — reproducible build script.
 #
-#   ./build.sh            optimized arm64 release, signed locally → build/MacShift.app
+#   ./build.sh            optimized arm64 release, signed locally → build/Luma.app
 #   ./build.sh test       compile and run the logic tests
 #   ./build.sh icon       regenerate Resources/AppIcon.icns
 #
@@ -18,7 +18,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-APP=MacShift
+APP=Luma
 BUILD=build
 BUNDLE="$BUILD/$APP.app"
 TARGET="arm64-apple-macos14.0"
@@ -26,7 +26,7 @@ SOURCES=$(find Sources -name '*.swift' | sort)
 
 icon() {
     local tmp; tmp=$(mktemp -d)
-    swift Scripts/make_icon.swift "$tmp/icon_1024.png"
+    swift Scripts/make_icon.swift "$tmp/icon_1024.png" 1024
     local set="$tmp/AppIcon.iconset"; mkdir -p "$set"
     for s in 16 32 128 256 512; do
         sips -z $s $s "$tmp/icon_1024.png" --out "$set/icon_${s}x${s}.png" >/dev/null
@@ -82,7 +82,7 @@ release() {
         fi
     fi
     echo "Signing with: $IDENTITY"
-    codesign --force --options runtime --entitlements Resources/MacShift.entitlements \
+    codesign --force --options runtime --entitlements Resources/Luma.entitlements \
         --sign "$IDENTITY" "$BUNDLE"
     codesign --verify --strict --verbose=1 "$BUNDLE"
     lipo -archs "$BUNDLE/Contents/MacOS/$APP"

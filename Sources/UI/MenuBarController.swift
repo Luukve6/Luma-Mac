@@ -1,9 +1,9 @@
 //
 //  MenuBarController.swift
-//  MacShift
+//  Luma
 //
 //  Optional status item. Hiding it removes only the icon; every tweak keeps
-//  running. MacShift can always be reached again by opening the app from
+//  running. Luma can always be reached again by opening the app from
 //  /Applications or Spotlight, which shows the Settings window.
 //
 
@@ -26,7 +26,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private func install() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.toolTip = "MacShift"
+        item.button?.toolTip = "Luma"
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu
@@ -43,7 +43,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.removeAllItems()
         let trusted = PermissionMonitor.shared.accessibilityGranted
 
-        let header = NSMenuItem(title: settings.pauseAll ? "MacShift — Paused" : "MacShift — Active", action: nil, keyEquivalent: "")
+        let header = NSMenuItem(title: settings.pauseAll ? "Luma — Paused" : "Luma — Active", action: nil, keyEquivalent: "")
         header.isEnabled = false
         menu.addItem(header)
         if !trusted {
@@ -67,7 +67,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let open = NSMenuItem(title: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
         open.target = self
         menu.addItem(open)
-        let quit = NSMenuItem(title: "Quit MacShift", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "Quit Luma", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(quit)
     }
 

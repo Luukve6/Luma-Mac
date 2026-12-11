@@ -1,6 +1,6 @@
 //
 //  CameraMirror.swift
-//  MacShift
+//  Luma
 //
 //  Live view of the built-in FaceTime camera through AVFoundation. A session
 //  exists only while the mirror is open: it is created on open and torn
@@ -19,7 +19,7 @@ final class CameraMirror: ObservableObject {
     @Published private(set) var state: State = .idle
     @Published private(set) var session: AVCaptureSession?
 
-    private let queue = DispatchQueue(label: "MacShift.Camera", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "Luma.Camera", qos: .userInitiated)
     private var photoOutput: AVCapturePhotoOutput?
     private var photoDelegates: [PhotoDelegate] = []
     private var generation = 0

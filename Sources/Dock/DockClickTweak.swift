@@ -1,6 +1,6 @@
 //
 //  DockClickTweak.swift
-//  MacShift
+//  Luma
 //
 //  Windows-taskbar behaviour for the original macOS Dock:
 //    • click an inactive app  → macOS activates it (untouched)
@@ -39,7 +39,7 @@ final class DockClickTweak: Tweak {
     }
     private var pending: PendingMinimize?
 
-    /// The window MacShift last minimized from the Dock, valid while its app
+    /// The window Luma last minimized from the Dock, valid while its app
     /// stays frontmost. Cleared as soon as another app is activated.
     private var lastMinimized: (pid: pid_t, window: AXUIElement)?
     private var activationObserver: NSObjectProtocol?

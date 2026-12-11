@@ -1,6 +1,6 @@
 //
 //  SettingsStore.swift
-//  MacShift
+//  Luma
 //
 //  The single source of truth for user settings. Values are persisted in
 //  UserDefaults (nl.macshift.app) the moment they change, and every change

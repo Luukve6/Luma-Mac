@@ -1,6 +1,6 @@
 //
 //  AudioOutputs.swift
-//  MacShift
+//  Luma
 //
 //  The Mac's audio outputs and the default one, through Core Audio — for
 //  the output button in the music island.

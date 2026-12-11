@@ -1,6 +1,6 @@
 //
 //  GlobalHotKey.swift
-//  MacShift
+//  Luma
 //
 //  One system-wide shortcut through Carbon's RegisterEventHotKey: the public
 //  API for app shortcuts. It needs no permission and sees only its own key

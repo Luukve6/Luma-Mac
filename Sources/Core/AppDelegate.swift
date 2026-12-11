@@ -1,8 +1,8 @@
 //
 //  AppDelegate.swift
-//  MacShift
+//  Luma
 //
-//  One process, menu-bar agent (LSUIElement). Opening MacShift again from
+//  One process, menu-bar agent (LSUIElement). Opening Luma again from
 //  /Applications or Spotlight always brings up Settings — even when the
 //  menu bar icon is hidden — so the app can always be configured and quit.
 //
@@ -67,6 +67,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .sink { NotchStateManager.shared.apply() }
         SelfieController.shared.apply()   // independent of the tweaks
         NotchStateManager.shared.apply()
+
+        // Luma starts with the user session by default (once; the user can
+        // turn it off under General or Notch → Launch at login).
+        if !UserDefaults.standard.bool(forKey: "luma.loginItemDefaulted") {
+            UserDefaults.standard.set(true, forKey: "luma.loginItemDefaulted")
+            if !LoginItem.isEnabled { _ = LoginItem.set(true) }
+        }
 
         let firstLaunch = !settings.hasCompletedFirstLaunch
         settings.hasCompletedFirstLaunch = true

@@ -1,6 +1,6 @@
 //
 //  NotchLayout.swift
-//  MacShift
+//  Luma
 //
 //  Pure geometry of Notch Mirror (unit tested): the island's collapsed size
 //  (exactly the physical notch), its expanded size around the camera view,

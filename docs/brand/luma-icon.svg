@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Luma — app icon</title>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c1c1c"/><stop offset="1" stop-color="#090909"/>
+    </linearGradient>
+    <linearGradient id="body" x1="330" y1="300" x2="700" y2="600" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5c5e6e"/><stop offset="1" stop-color="#14141a"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+    <filter id="outerGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="23"/>
+    </filter>
+    <filter id="innerGlow" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+    <clipPath id="lClip"><path d="M318,344 A56,56 0 0 1 430,344 L430,606 Q430,624 448,624 L666,624 A56,56 0 0 1 666,736 L358,736 Q318,736 318,696 Z"/></clipPath>
+    <clipPath id="tileClip"><rect x="100" y="100" width="824" height="824" rx="186"/></clipPath>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#tile)" filter="url(#shadow)"/>
+  <g clip-path="url(#tileClip)">
+    <path d="M318,344 A56,56 0 0 1 430,344 L430,606 Q430,624 448,624 L666,624 A56,56 0 0 1 666,736 L358,736 Q318,736 318,696 Z" fill="#d1dbff" opacity="0.55" filter="url(#outerGlow)"/>
+  </g>
+  <path d="M318,344 A56,56 0 0 1 430,344 L430,606 Q430,624 448,624 L666,624 A56,56 0 0 1 666,736 L358,736 Q318,736 318,696 Z" fill="url(#body)"/>
+  <g clip-path="url(#lClip)">
+    <path d="M318,344 A56,56 0 0 1 430,344 L430,606 Q430,624 448,624 L666,624 A56,56 0 0 1 666,736 L358,736 Q318,736 318,696 Z" fill="none" stroke="#f0f3ff" stroke-width="20" opacity="0.9" filter="url(#innerGlow)"/>
+  </g>
+  <path d="M318,344 A56,56 0 0 1 430,344 L430,606 Q430,624 448,624 L666,624 A56,56 0 0 1 666,736 L358,736 Q318,736 318,696 Z" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="2"/>
+  <rect x="101.5" y="101.5" width="821" height="821" rx="185" fill="none" stroke="#fff" stroke-opacity="0.08" stroke-width="3"/>
+</svg>

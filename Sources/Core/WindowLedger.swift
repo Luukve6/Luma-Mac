@@ -1,12 +1,12 @@
 //
 //  WindowLedger.swift
-//  MacShift
+//  Luma
 //
 //  Shared memory between the Dock and App Switcher tweaks:
 //
 //  * which window of each app was minimized most recently (so a restore
 //    brings back the "last used" window instead of an arbitrary one), and
-//  * when MacShift itself last acted on an app from a Dock click (so the
+//  * when Luma itself last acted on an app from a Dock click (so the
 //    App Switcher tweak never undoes a Dock minimize in the same instant —
 //    the race behind "the window opens again right after minimizing").
 //

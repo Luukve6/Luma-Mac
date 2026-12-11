@@ -1,6 +1,6 @@
 //
 //  Tweak.swift
-//  MacShift
+//  Luma
 //
 //  A tweak is one self-contained behaviour change. The TweakManager is the
 //  only caller of start()/stop(); a tweak must release every observer,

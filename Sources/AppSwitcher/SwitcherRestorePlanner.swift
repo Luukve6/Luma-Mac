@@ -1,6 +1,6 @@
 //
 //  SwitcherRestorePlanner.swift
-//  MacShift
+//  Luma
 //
 //  Pure decision logic for "restore a minimized window when an app is
 //  activated with ⌘⇥". Free of AppKit/AX for unit testing.
@@ -17,7 +17,7 @@ struct ActivationContext: Equatable {
     var secondsSinceMouseDown: Double
     /// Seconds since the last key press (any key).
     var secondsSinceKeyDown: Double
-    /// Whether MacShift's Dock tweak touched this app very recently.
+    /// Whether Luma's Dock tweak touched this app very recently.
     var recentDockInteraction: Bool
     var visibleWindowCount: Int
     var minimizedWindowCount: Int

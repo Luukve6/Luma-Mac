@@ -1,6 +1,6 @@
 //
 //  DockClickPlanner.swift
-//  MacShift
+//  Luma
 //
 //  Pure decision logic for a click on a running app's Dock icon. Kept free
 //  of AppKit/AX so it can be unit tested (Tests/main.swift).
@@ -26,7 +26,7 @@ struct DockClickSnapshot: Equatable {
     var isHidden: Bool
     var visibleWindowCount: Int
     var minimizedWindowCount: Int
-    /// MacShift minimized a window of this app from the Dock and the app has
+    /// Luma minimized a window of this app from the Dock and the app has
     /// stayed frontmost since, with that window still minimized.
     var canUndoLastMinimize: Bool = false
 }

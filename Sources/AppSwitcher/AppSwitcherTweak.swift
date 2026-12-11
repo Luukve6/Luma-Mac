@@ -1,6 +1,6 @@
 //
 //  AppSwitcherTweak.swift
-//  MacShift
+//  Luma
 //
 //  Keeps the native ⌘⇥ switcher 100% intact (UI, animation, ⌘⇧⇥, ⌘Q inside
 //  the switcher) and only adds one thing afterwards: when the app you switch
@@ -23,7 +23,7 @@ final class AppSwitcherTweak: Tweak {
     private var onlyWhenNoVisibleWindows = true
     private var observer: NSObjectProtocol?
 
-    /// Not needed when MacShift's own window switcher replaces ⌘⇥: it
+    /// Not needed when Luma's own window switcher replaces ⌘⇥: it
     /// restores exactly the window you pick.
     func isWanted(_ s: SettingsStore) -> Bool {
         s.switcherRestoreEnabled && !(s.windowSwitcherEnabled && s.windowSwitcherShortcut == .commandTab)

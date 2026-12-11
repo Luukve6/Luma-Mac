@@ -5,9 +5,9 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>MacShift</string>
+	<string>Luma</string>
 	<key>CFBundleExecutable</key>
-	<string>MacShift</string>
+	<string>Luma</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
@@ -15,13 +15,13 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>MacShift</string>
+	<string>Luma</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.6.6</string>
+	<string>2.0.0</string>
 	<key>CFBundleVersion</key>
-	<string>14</string>
+	<string>15</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key>
@@ -31,13 +31,13 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>MacShift shows the song playing in Spotify in the notch and lets you control it from there.</string>
+	<string>Luma shows what Spotify or Apple Music is playing in the notch and lets you control it from there.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>MacShift shows an animation in the notch when your AirPods connect.</string>
+	<string>Luma shows an animation in the notch when your AirPods connect.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Notch Mirror shows your FaceTime camera as a mirror while you have it open. The image is never recorded, stored or sent anywhere.</string>
+	<string>Luma's Selfie shows your camera as a mirror while you have it open. Photos are only taken when you press Space and are saved to your Pictures folder; nothing is sent anywhere.</string>
 	<key>NSHumanReadableCopyright</key>
-	<string>© 2026 MacShift. MIT License. Includes code from WinDock © 2026 L2M Group Ltd. (MIT).</string>
+	<string>Luma Tools — Your Mac, refined. © 2026 LVE Media. MIT License. Includes code from WinDock © 2026 L2M Group Ltd. (MIT).</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSSupportsAutomaticTermination</key>

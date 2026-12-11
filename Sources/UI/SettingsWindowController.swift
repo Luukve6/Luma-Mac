@@ -1,9 +1,9 @@
 //
 //  SettingsWindowController.swift
-//  MacShift
+//  Luma
 //
 //  Hosts the SwiftUI settings in an AppKit window. While the window is
-//  open MacShift temporarily becomes a regular app (Dock icon, ⌘⇥ entry) so
+//  open Luma temporarily becomes a regular app (Dock icon, ⌘⇥ entry) so
 //  the window can't get lost; on close it returns to a menu-bar-only agent.
 //  The SwiftUI hierarchy is released on close to keep idle memory low.
 //
@@ -20,14 +20,14 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         if window == nil {
             let hosting = NSHostingController(rootView: SettingsView(navigation: navigation))
             let window = NSWindow(contentViewController: hosting)
-            window.title = "MacShift"
+            window.title = "Luma"
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
             window.toolbarStyle = .unified
             window.setContentSize(NSSize(width: 700, height: 480))
             window.isReleasedWhenClosed = false
             window.delegate = self
             window.center()
-            window.setFrameAutosaveName("MacShiftSettings")
+            window.setFrameAutosaveName("LumaSettings")
             self.window = window
         }
         PermissionMonitor.shared.refresh()

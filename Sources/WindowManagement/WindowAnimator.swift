@@ -1,6 +1,6 @@
 //
 //  WindowAnimator.swift
-//  MacShift
+//  Luma
 //
 //  Animates another app's window between two frames through the
 //  Accessibility API, paced by the display's refresh (NSScreen display link,

@@ -1,6 +1,6 @@
 //
 //  Log.swift
-//  MacShift
+//  Luma
 //
 //  Unified logging at .debug level: not persisted by default and close to
 //  free when nobody is streaming it. Inspect with:

@@ -1,6 +1,6 @@
 //
 //  WindowCatalog.swift
-//  MacShift
+//  Luma
 //
 //  Lists the windows the switcher shows, most recently used first:
 //    1. on-screen windows of regular apps, in window-server z-order (front
@@ -36,7 +36,7 @@ struct SwitcherItem: Identifiable {
 enum WindowCatalog {
     private static let minimumSide: CGFloat = 60
 
-    /// Regular (Dock-visible) apps by pid, except MacShift's own agent
+    /// Regular (Dock-visible) apps by pid, except Luma's own agent
     /// process when it has no Settings window open.
     static func regularApps() -> [pid_t: NSRunningApplication] {
         var apps: [pid_t: NSRunningApplication] = [:]
@@ -87,7 +87,7 @@ enum WindowCatalog {
         for pid in apps.keys.sorted() where !order.contains(pid) { order.append(pid) }
 
         for pid in order {
-            // MacShift's own windows are handled with AppKit on the main
+            // Luma's own windows are handled with AppKit on the main
             // thread; AX calls into our own process from here would run
             // AppKit off the main thread.
             guard let app = apps[pid], pid != getpid() else { continue }
@@ -149,7 +149,7 @@ enum WindowCatalog {
 
 /// Brings a chosen item to the front through public APIs only.
 enum WindowFocuser {
-    /// MacShift's own window (Settings): AppKit, main thread only.
+    /// Luma's own window (Settings): AppKit, main thread only.
     static func focusOwn(_ item: SwitcherItem) {
         dispatchPrecondition(condition: .onQueue(.main))
         let window = NSApp.windows.first { item.windowID.map(Int.init) == $0.windowNumber }

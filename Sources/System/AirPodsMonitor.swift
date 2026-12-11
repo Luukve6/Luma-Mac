@@ -1,6 +1,6 @@
 //
 //  AirPodsMonitor.swift
-//  MacShift
+//  Luma
 //
 //  Notices AirPods (and Beats) connecting, through IOBluetooth's public
 //  connect notifications. Battery levels come from `system_profiler

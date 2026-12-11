@@ -1,6 +1,6 @@
 //
 //  WindowSwitcherTweak.swift
-//  MacShift
+//  Luma
 //
 //  Optional window switcher in the style of Alt+Tab on Windows: hold ⌘ (or
 //  ⌥), press Tab, and a grid of live window previews appears; release the
@@ -118,7 +118,7 @@ final class SwitcherKeyboardTap {
             ready.signal()
             CFRunLoopRun()
         }
-        thread.name = "MacShift.KeyboardTap"
+        thread.name = "Luma.KeyboardTap"
         thread.qualityOfService = .userInteractive
         self.thread = thread
         thread.start()
@@ -215,7 +215,7 @@ final class WindowSwitcherController {
     private lazy var panel = SwitcherPanel()
     private var model: SwitcherModel { panel.model }
     private let thumbnails = ThumbnailProvider()
-    private let catalogQueue = DispatchQueue(label: "MacShift.WindowCatalog", qos: .userInitiated)
+    private let catalogQueue = DispatchQueue(label: "Luma.WindowCatalog", qos: .userInitiated)
 
     private var isOpen = false
     private var generation = 0

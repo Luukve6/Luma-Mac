@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.0.0 — 2026-12-11 — Luma Tools
+
+### Changed
+- MacShift is now **Luma Tools** ("Your Mac, refined.", LVE Media): new app icon and menu bar glyph, `Luma.app`, new names in every window, menu and text. Bundle identifier, signing identity, settings and permissions are unchanged.
+- The notch is one state machine (`NotchStateManager`) with priorities: lock > volume/brightness HUD > message > unlock > selfie > AirPods/charging > player > music > idle. Temporary activities return to the state underneath.
+- One animation system: every change morphs the same notch surface from where it is on screen (interruptible springs, response ~0.38 s, damping 0.88–0.95; Reduce Motion → short fades). Content cross-fades with a light blur while the shape changes.
+- Notch Mirror is now **Selfie** and opens inside the notch from any state.
+
+### Added
+- **Notch settings page**: compact, expanded, HUD and selfie sizes, corner radius, padding, artwork and icon size; open/close/transition/hover speeds, spring intensity, hover delays, HUD duration; behaviour toggles; sounds. Reset per category and Reset All; changes apply live.
+- **Apple Music** next to Spotify (one `MediaController`); repeat button; buttons a player can't do are hidden.
+- **Volume HUD** and **brightness HUD** in the notch for the hardware keys (⌥⇧ for fine steps). Outputs without volume control and displays without brightness control keep the system's behaviour.
+- **Lock screen activity**: a closed lock shows in the notch on the lock screen and opens when you unlock (real session state, not timers). The camera always stops on lock.
+- **Charging** activity when power is connected.
+- **Sound effects** (lock, unlock, photo, volume) from macOS's own sounds, with settings per sound and a volume.
+- Launch at login is on by default for new installs of Luma (toggle under General and Notch).
+- Hover backgrounds and press feedback on every player control; sliders thicken while dragging.
+- Compact music view adapts to the free menu bar space around the notch (narrower, waveform only, or a strip under the menu bar).
+- Selfie messages in the notch: "No camera available", "Camera access denied", "Camera unavailable", "Unable to capture photo". External and Continuity cameras are found automatically.
+
+### Notes
+- Private macOS calls are isolated in `Sources/Compat/PrivateSystemAPIs.swift` (DisplayServices brightness, a lock-screen window space), each with a fallback.
+- Browsers, YouTube and Podcasts can't be shown: macOS 15.4+ blocks MediaRemote for apps outside Apple, and the known workaround injects code into a system process.
+
 ## 1.6.6 — 2026-12-11
 
 ### Added

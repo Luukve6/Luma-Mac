@@ -1,6 +1,6 @@
 //
 //  SwitcherPanel.swift
-//  MacShift
+//  Luma
 //
 //  The switcher's on-screen part: a non-activating HUD panel (it never takes
 //  focus from the app you're in) with a SwiftUI grid of window previews.
@@ -200,7 +200,7 @@ private struct BadgeLabel: View {
     }
 }
 
-/// Clicks land on the first click even though MacShift is never active.
+/// Clicks land on the first click even though Luma is never active.
 private final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }

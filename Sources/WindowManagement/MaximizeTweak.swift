@@ -1,6 +1,6 @@
 //
 //  MaximizeTweak.swift
-//  MacShift
+//  Luma
 //
 //  Windows-style maximize for the green window button:
 //    • click         → window fills the screen's visible frame (menu bar and
@@ -15,10 +15,10 @@
 //  Only a click that AX positively identifies as the green button of a
 //  window whose frame is settable is consumed — everything else (including
 //  the hover menu, which needs no click) is passed through untouched.
-//  MacShift's own windows are handled in-process with NSWindow's native
+//  Luma's own windows are handled in-process with NSWindow's native
 //  animated setFrame (an app can't send Accessibility requests to itself
 //  from its main thread).
-//  The tap runs on its own thread so it can never be delayed by MacShift's
+//  The tap runs on its own thread so it can never be delayed by Luma's
 //  UI, and it is removed immediately when the tweak stops or Accessibility
 //  permission is revoked.
 //
@@ -113,7 +113,7 @@ final class MaximizeTweak: Tweak {
         }
     }
 
-    /// Same toggle for MacShift's own windows, using AppKit directly (AppKit
+    /// Same toggle for Luma's own windows, using AppKit directly (AppKit
     /// coordinates throughout; the planner is coordinate-system agnostic).
     private func toggleOwn(_ windowNumber: Int, option: Bool) {
         guard let window = NSApp.windows.first(where: { $0.windowNumber == windowNumber }),
@@ -215,7 +215,7 @@ final class GreenButtonInterceptor {
             ready.signal()
             CFRunLoopRun()
         }
-        thread.name = "MacShift.EventTap"
+        thread.name = "Luma.EventTap"
         thread.qualityOfService = .userInteractive
         self.thread = thread
         thread.start()
@@ -328,7 +328,7 @@ final class GreenButtonInterceptor {
         return Hit(target: .external(window), isFullScreenButton: isFullScreen)
     }
 
-    /// MacShift's own windows: ask AppKit on the main thread (the main thread
+    /// Luma's own windows: ask AppKit on the main thread (the main thread
     /// never waits for this thread, so this cannot deadlock).
     private func ownGreenButton(at quartzPoint: CGPoint) -> Hit? {
         DispatchQueue.main.sync {

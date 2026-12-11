@@ -1,6 +1,6 @@
 //
 //  AX.swift
-//  MacShift
+//  Luma
 //
 //  Thin, allocation-light wrappers around the public Accessibility API.
 //  Every call is synchronous IPC to another process, so callers keep the
@@ -12,7 +12,7 @@ import ApplicationServices
 
 enum AX {
     /// Upper bound for a single AX round trip. A hung target app must never
-    /// stall MacShift (or, for the event tap, the user's mouse) for long.
+    /// stall Luma (or, for the event tap, the user's mouse) for long.
     static let defaultTimeout: Float = 0.25
 
     static var isTrusted: Bool { AXIsProcessTrusted() }

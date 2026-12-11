@@ -1,6 +1,6 @@
 //
 //  WindowSwitcherPlanner.swift
-//  MacShift
+//  Luma
 //
 //  Pure logic of the window switcher (no AppKit, unit tested): which item is
 //  selected first, how Tab/arrows move the selection, which keys do what

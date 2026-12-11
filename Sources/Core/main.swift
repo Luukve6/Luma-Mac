@@ -1,6 +1,6 @@
 //
 //  main.swift
-//  MacShift
+//  Luma
 //
 
 import AppKit

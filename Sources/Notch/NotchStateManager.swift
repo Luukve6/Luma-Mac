@@ -357,11 +357,26 @@ final class NotchStateManager {
 
     /// Pointer on the notch: the player opens after a short pause (so
     /// passing through doesn't open it).
+    /// Only the visible notch counts: the window around it is larger while
+    /// shapes change, and its transparent part must not react.
+    private var pointerOnNotch: Bool {
+        guard let model else { return false }
+        let shape = model.activity.shape(model.geometry.compactStyle)
+        return model.geometry.islandRect(shape).insetBy(dx: -2, dy: -2).contains(NSEvent.mouseLocation)
+    }
+    private var hoverPending = false
+
     func hover(_ inside: Bool) {
-        guard inside else { generations["hoverOpen", default: 0] += 1; return }
-        guard notch[.openOnHover], let model, canOpenPlayer(from: model.activity) else { return }
+        guard inside, pointerOnNotch else {
+            if hoverPending { generations["hoverOpen", default: 0] += 1; hoverPending = false }
+            return
+        }
+        guard !hoverPending, notch[.openOnHover], let model, canOpenPlayer(from: model.activity) else { return }
+        hoverPending = true
         after(notch[.hoverOpenDelay], "hoverOpen") { [weak self] in
-            guard let self, let model = self.model, self.canOpenPlayer(from: model.activity) else { return }
+            guard let self else { return }
+            self.hoverPending = false
+            guard self.pointerOnNotch, let model = self.model, self.canOpenPlayer(from: model.activity) else { return }
             self.state.playerOpen = true
             self.render()
         }
@@ -444,7 +459,7 @@ final class IslandHostingView<Content: View>: NSHostingView<Content> {
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let area { removeTrackingArea(area) }
-        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect],
                                   owner: self, userInfo: nil)
         addTrackingArea(area)
         self.area = area
@@ -452,6 +467,7 @@ final class IslandHostingView<Content: View>: NSHostingView<Content> {
 
     override func mouseEntered(with event: NSEvent) { onHover(true) }
     override func mouseExited(with event: NSEvent) { onHover(false) }
+    override func mouseMoved(with event: NSEvent) { onHover(true) }
 }
 
 /// Borderless, transparent, non-activating: it never takes focus or key
@@ -469,6 +485,7 @@ final class IslandPanel: NSPanel {
         isReleasedWhenClosed = false
         animationBehavior = .none
         isMovable = false
+        acceptsMouseMovedEvents = true
         let host = IslandHostingView(rootView: IslandView(model: model, media: media, camera: camera))
         host.autoresizingMask = [.width, .height]
         host.onHover = { inside in NotchStateManager.shared.hover(inside) }
