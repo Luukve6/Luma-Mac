@@ -55,7 +55,6 @@ final class MediaController: ObservableObject {
     var artwork: NSImage? { active?.artwork }
     var accent: NSColor { active?.accent ?? .white }
     var shuffling: Bool { active?.shuffling ?? false }
-    var shuffleAvailable: Bool { active?.shuffleAvailable ?? true }
     var repeatMode: RepeatMode { active?.repeatMode ?? .off }
     var capabilities: MediaCapabilities { active?.capabilities ?? [] }
     var appName: String { active?.appName ?? "" }

@@ -35,7 +35,8 @@ enum IslandShape: Equatable, CaseIterable {
     case musicVolume
     case selfie
     case hud            // volume / brightness
-    case compact        // lock, AirPods, charging: activity beside the notch
+    case compact        // lock, AirPods: activity beside the notch
+    case status         // battery: "Charging" … 86 % as on iPhone
     case toast
 }
 
@@ -73,6 +74,7 @@ struct IslandGeometry: Equatable {
         case .musicUnder: return CGSize(width: notch.width, height: h + 16)
         case .compact: return CGSize(width: notch.width + 2 * metrics.compactWing, height: compactHeight)
         case .hud: return CGSize(width: notch.width + 2 * metrics.hudWing, height: compactHeight)
+        case .status: return CGSize(width: notch.width + 2 * (metrics.hudWing + 40), height: compactHeight)
         case .musicExpanded:
             return CGSize(width: max(metrics.expandedWidth, notch.width + 120),
                           height: max(metrics.expandedHeight, h + 143))
@@ -91,7 +93,7 @@ struct IslandGeometry: Equatable {
         case .collapsed: return min(10, h / 3)
         case .musicExpanded, .musicVolume: return metrics.cornerRadius
         case .selfie: return metrics.selfieInset + 18
-        case .music, .compact, .hud: return 12
+        case .music, .compact, .hud, .status: return 12
         case .musicUnder, .toast: return 14
         }
     }
@@ -101,7 +103,7 @@ struct IslandGeometry: Equatable {
         case .collapsed: return 4
         case .musicExpanded, .musicVolume: return 16
         case .selfie: return 12
-        case .music, .compact, .hud, .musicUnder: return 6
+        case .music, .compact, .hud, .status, .musicUnder: return 6
         case .toast: return 8
         }
     }

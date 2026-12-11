@@ -50,9 +50,9 @@ final class NotchStateManager {
         media.onChange = { [weak self] in self?.mediaChanged() }
         airpods.onConnect = { [weak self] info in self?.showTransient(.airpods(info), for: 3.5) }
         airpods.onBattery = { [weak self] info in self?.updateAirPods(info) }
-        charging.onPluggedIn = { [weak self] level in
+        charging.onNotice = { [weak self] notice, level in
             guard let self, self.notch[.showCharging] else { return }
-            self.showTransient(.charging(level: level), for: 2.5)
+            self.showTransient(.battery(notice, level: level), for: notice == .lowBattery ? 4 : 3)
         }
         lock.onChange = { [weak self] locked in self?.lockChanged(locked) }
         let hud = SystemHUDController.shared

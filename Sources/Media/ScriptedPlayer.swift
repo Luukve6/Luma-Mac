@@ -47,9 +47,6 @@ class ScriptedPlayer {
     private(set) var artwork: NSImage?
     private(set) var accent: NSColor = .white
     var shuffling = false
-    /// False while the app itself doesn't allow shuffle for what is
-    /// playing (Spotify greys its menu item out, e.g. for autoplay).
-    var shuffleAvailable = true
     var repeatMode: RepeatMode = .off
     var capabilities: MediaCapabilities { [.shuffle, .repeatMode, .seek, .skip] }
     /// When this player last changed state (to pick the active one).
@@ -256,24 +253,10 @@ class ScriptedPlayer {
     /// through Accessibility — for commands the app's script dictionary
     /// accepts but ignores.
     func pressMenuItem(_ titles: Set<String>) -> Bool {
-        guard let item = menuItem(titles), menuItemFlag(item, kAXEnabledAttribute) else { return false }
+        // Spotify's enabled flag is stale (it reads "disabled" while the
+        // press works), so it is not checked.
+        guard let item = menuItem(titles) else { return false }
         return AXUIElementPerformAction(item, kAXPressAction as CFString) == .success
-    }
-
-    /// Whether the menu item exists and is enabled, and whether it has a
-    /// check mark; nil without Accessibility or without the item.
-    func menuItemState(_ titles: Set<String>) -> (enabled: Bool, checked: Bool)? {
-        guard let item = menuItem(titles) else { return nil }
-        var mark: CFTypeRef?
-        AXUIElementCopyAttributeValue(item, kAXMenuItemMarkCharAttribute as CFString, &mark)
-        let checked = (mark as? String).map { !$0.isEmpty } ?? false
-        return (menuItemFlag(item, kAXEnabledAttribute), checked)
-    }
-
-    private func menuItemFlag(_ item: AXUIElement, _ attribute: String) -> Bool {
-        var value: CFTypeRef?
-        AXUIElementCopyAttributeValue(item, attribute as CFString, &value)
-        return (value as? Bool) ?? true
     }
 
     private func menuItem(_ titles: Set<String>) -> AXUIElement? {
@@ -309,28 +292,7 @@ final class SpotifyPlayer: ScriptedPlayer {
     private lazy var session = URLSession(configuration: .ephemeral)
     private var shuffleKnownLocally = false
     private var repeatKnownLocally = false
-    /// Spotify checks its Shuffle menu item once shuffle is on; from the
-    /// first check mark seen, that mark is the truth.
-    private var menuShowsShuffle = false
     private static let shuffleTitles: Set<String> = ["shuffle", "willekeurig", "willekeurig afspelen", "shuffle afspelen"]
-
-    /// After every refresh: whether Spotify allows shuffle right now, and
-    /// its state from the menu's check mark.
-    override func refresh() {
-        super.refresh()
-        guard isRunning else { return }
-        scriptQueue.async { [weak self] in
-            guard let self, let state = self.menuItemState(Self.shuffleTitles) else { return }
-            DispatchQueue.main.async {
-                if state.checked { self.menuShowsShuffle = true }
-                let shuffling = self.menuShowsShuffle && state.enabled ? state.checked : self.shuffling
-                guard state.enabled != self.shuffleAvailable || shuffling != self.shuffling else { return }
-                self.shuffleAvailable = state.enabled
-                self.shuffling = shuffling
-                self.changed()
-            }
-        }
-    }
 
     init() {
         super.init(bundleID: "com.spotify.client", appName: "Spotify", notificationName: "com.spotify.client.PlaybackStateChanged")
@@ -368,17 +330,7 @@ final class SpotifyPlayer: ScriptedPlayer {
         guard isRunning else { return }
         scriptQueue.async { [weak self] in
             guard let self else { return }
-            if let state = self.menuItemState(Self.shuffleTitles) {
-                // Greyed out by Spotify: nothing changes, say so.
-                guard state.enabled, self.pressMenuItem(Self.shuffleTitles) else {
-                    DispatchQueue.main.async {
-                        self.shuffling.toggle()
-                        self.shuffleAvailable = false
-                        self.changed()
-                    }
-                    return
-                }
-            } else {
+            if !self.pressMenuItem(Self.shuffleTitles) {
                 _ = Self.run("if application \"Spotify\" is running then tell application \"Spotify\" to set shuffling to not shuffling")
             }
         }

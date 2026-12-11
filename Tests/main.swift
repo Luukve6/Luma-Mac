@@ -172,7 +172,8 @@ expect(vn == CGRect(x: 865, y: 1056, width: 190, height: 24), "no notch: virtual
 var ig = IslandGeometry(notch: CGRect(x: 645.5, y: 924, width: 179, height: 32), screenTop: 956)
 expect(ig.size(.collapsed) == CGSize(width: 179, height: 32), "collapsed island is the notch")
 expect(ig.size(.music) == CGSize(width: 253, height: 33), "music activity is Alcove's 253 × 33 around a 179 × 32 notch")
-expect(ig.size(.compact) == ig.size(.music), "lock / AirPods / charging have the music activity's size (as Alcove)")
+expect(ig.size(.status).width > ig.size(.hud).width, "battery messages are wider than the HUD (room for the text)")
+expect(ig.size(.compact) == ig.size(.music), "lock / AirPods have the music activity's size (as Alcove)")
 expect(ig.size(.musicExpanded) == CGSize(width: 345, height: 175), "player is Alcove's 345 × 175 by default")
 expect(abs(ig.islandRect(.music).midX - 735) < 0.01 && ig.islandRect(.music).maxY == 956, "island is centered on the notch, flush with the top edge")
 expect(ig.maxFrame.contains(ig.islandRect(.musicVolume)) && ig.maxFrame.contains(ig.islandRect(.selfie)), "panel can hold every state")
@@ -201,14 +202,14 @@ st.hud = nil
 expect(st.resolved == .musicExpanded(volumeRow: true), "HUD gone: back to the player, not to idle")
 st.selfieOpen = true
 expect(st.resolved == .selfie, "selfie over music")
-st.transient = .charging(level: 80)
+st.transient = .battery(.charging(lowPower: false), level: 80)
 expect(st.resolved == .selfie, "charging doesn't interrupt the selfie")
 st.locked = true
 expect(st.resolved == .locked, "lock wins over everything")
 st.locked = false; st.selfieOpen = false; st.unlocking = true
 expect(st.resolved == .unlocking, "unlock animation after unlocking")
 st.unlocking = false
-expect(st.resolved == .charging(level: 80), "then the pending activity")
+expect(st.resolved == .battery(.charging(lowPower: false), level: 80), "then the pending activity")
 st.transient = nil
 expect(st.resolved == .musicExpanded(volumeRow: true), "then music again")
 

@@ -23,6 +23,13 @@ struct NotchToast: Equatable {
 
 enum HUDKind: Equatable { case volume, brightness }
 
+/// Battery messages as the iPhone shows them in the Dynamic Island.
+enum BatteryNotice: Equatable {
+    case charging(lowPower: Bool)
+    case lowPower
+    case lowBattery
+}
+
 enum NotchActivity: Equatable {
     case idle
     case music
@@ -31,7 +38,7 @@ enum NotchActivity: Equatable {
     case locked
     case unlocking
     case airpods(AirPodsInfo)
-    case charging(level: Int)
+    case battery(BatteryNotice, level: Int)
     case hud(HUDKind)
     case toast(NotchToast)
 
@@ -45,7 +52,7 @@ enum NotchActivity: Equatable {
         case .selfie: "selfie"
         case .locked, .unlocking: "lock"
         case .airpods: "airpods"
-        case .charging: "charging"
+        case .battery: "battery"
         case .hud: "hud"
         case .toast: "toast"
         }
@@ -57,7 +64,8 @@ enum NotchActivity: Equatable {
         case .music: style == .under ? .musicUnder : .music
         case .musicExpanded(let row): row ? .musicVolume : .musicExpanded
         case .selfie: .selfie
-        case .locked, .unlocking, .airpods, .charging: .compact
+        case .locked, .unlocking, .airpods: .compact
+        case .battery: .status
         case .hud: .hud
         case .toast: .toast
         }
@@ -75,7 +83,7 @@ struct ActivityState: Equatable {
     var unlocking = false
     var hud: HUDKind?
     var toast: NotchToast?
-    var transient: NotchActivity?     // AirPods or charging
+    var transient: NotchActivity?     // AirPods or a battery message
     var selfieOpen = false
     var playerOpen = false
     var volumeRow = false

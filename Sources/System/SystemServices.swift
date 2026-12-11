@@ -87,30 +87,58 @@ final class BrightnessLevel: ObservableObject {
 // MARK: - Charging
 
 final class ChargingMonitor {
-    var onPluggedIn: (_ level: Int) -> Void = { _ in }
+    /// Power connected, Low Power Mode switched on, or the battery reaching
+    /// 20 % / 10 % on battery power (as the iPhone warns).
+    var onNotice: (_ notice: BatteryNotice, _ level: Int) -> Void = { _, _ in }
     private var source: CFRunLoopSource?
+    private var powerObserver: NSObjectProtocol?
     private var wasPluggedIn = false
+    private var lastLevel = 100
+    private var wasLowPower = false
+
+    static var lowPowerMode: Bool { ProcessInfo.processInfo.isLowPowerModeEnabled }
 
     func start() {
         guard source == nil, Self.hasBattery else { return }
-        wasPluggedIn = Self.state().plugged
+        let s = Self.state()
+        wasPluggedIn = s.plugged
+        lastLevel = s.level
+        wasLowPower = Self.lowPowerMode
         let context = Unmanaged.passUnretained(self).toOpaque()
         source = IOPSNotificationCreateRunLoopSource({ context in
             guard let context else { return }
             Unmanaged<ChargingMonitor>.fromOpaque(context).takeUnretainedValue().changed()
         }, context)?.takeRetainedValue()
         if let source { CFRunLoopAddSource(CFRunLoopGetMain(), source, .defaultMode) }
+        powerObserver = NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
+            self?.lowPowerChanged()
+        }
     }
 
     func stop() {
         if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .defaultMode) }
         source = nil
+        if let powerObserver { NotificationCenter.default.removeObserver(powerObserver) }
+        powerObserver = nil
     }
 
     private func changed() {
         let s = Self.state()
-        if s.plugged, !wasPluggedIn { onPluggedIn(s.level) }
+        if s.plugged, !wasPluggedIn {
+            onNotice(.charging(lowPower: Self.lowPowerMode), s.level)
+        } else if !s.plugged, let threshold = [20, 10].first(where: { s.level <= $0 && lastLevel > $0 }) {
+            _ = threshold
+            onNotice(.lowBattery, s.level)
+        }
         wasPluggedIn = s.plugged
+        lastLevel = s.level
+    }
+
+    private func lowPowerChanged() {
+        let on = Self.lowPowerMode
+        defer { wasLowPower = on }
+        guard on, !wasLowPower else { return }
+        onNotice(.lowPower, Self.state().level)
     }
 
     static var hasBattery: Bool {

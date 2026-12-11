@@ -184,17 +184,11 @@ struct IslandView: View {
             .padding(.leading, g.ear(.compact) + 11)
             .padding(.trailing, g.ear(.compact) + 8.5)
             .frame(height: g.size(.compact).height)
-        case .charging(let level):
-            HStack(spacing: 0) {
-                ChargingBattery(level: level)
-                Spacer()
-                Text("\(level)%")
-                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(AppleColors.green)
-            }
-            .padding(.leading, g.ear(.compact) + 10)
-            .padding(.trailing, g.ear(.compact) + 10)
-            .frame(height: g.size(.compact).height)
+        case .battery(let notice, let level):
+            BatteryStatus(notice: notice, level: level)
+                .padding(.leading, g.ear(.status) + 14)
+                .padding(.trailing, g.ear(.status) + 12)
+                .frame(height: g.size(.status).height)
         case .hud(let kind):
             HUDContent(kind: kind, geometry: g)
         case .toast(let toast):
@@ -470,23 +464,18 @@ private struct MusicPlayerView: View {
     @ViewBuilder private func control(_ slot: String) -> some View {
         switch slot {
         case "shuffle":
-            // Greyed out and inactive while the player itself doesn't allow
-            // shuffle (Spotify for autoplay, for example).
-            let available = media.shuffleAvailable
             ZStack {
-                NotchButton(model: model, id: "shuffle", showsHover: available, action: { media.toggleShuffle() }) {
+                NotchButton(model: model, id: "shuffle", action: { media.toggleShuffle() }) {
                     Image(systemName: "shuffle").font(.system(size: 17.5, weight: .semibold))
-                        .foregroundStyle(Color(white: !available ? 0.13 : media.shuffling ? 0.62 : 0.24))
+                        .foregroundStyle(Color(white: media.shuffling ? 0.62 : 0.24))
                 }
-                .disabled(!available)
                 // Alcove marks shuffle with a dot under the icon.
                 Circle().fill(Color(white: 0.5)).frame(width: 3, height: 3)
                     .offset(y: 10)
-                    .opacity(media.shuffling && available ? 1 : 0)
+                    .opacity(media.shuffling ? 1 : 0)
                     .animation(.easeOut(duration: 0.2), value: media.shuffling)
                     .allowsHitTesting(false)
             }
-            .help(available ? "Shuffle" : "Spotify doesn't allow shuffle for what is playing now")
         case "previous":
             NotchButton(model: model, id: "previous", action: { media.previous() }) {
                 Image(systemName: "backward.fill").font(.system(size: 17.5, weight: .semibold)).foregroundStyle(.white)
@@ -517,15 +506,11 @@ private struct OutputButton: View {
         NotchButton(model: model, id: "output", side: 46, corner: 15,
                     action: { model.onOutput() }) {
             let name = audio.deviceName.isEmpty ? OutputMenu.currentName : audio.deviceName
-            if let mac = OutputMenu.macIcon(for: name) {
-                // This Mac's own picture (the one in About This Mac).
-                Image(nsImage: mac).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
-                    .frame(width: 30, height: 30)
-            } else {
-                Image(systemName: OutputMenu.symbol(for: name))
-                    .font(.system(size: 18, weight: .regular))
-                    .foregroundStyle(Color(white: open ? 0.5 : 0.48))
-            }
+            let symbol = OutputMenu.symbol(for: name)
+            Image(systemName: symbol)
+                .symbolRenderingMode(.hierarchical)
+                .font(.system(size: symbol == "macbook" ? 20 : 18, weight: .regular))
+                .foregroundStyle(Color(white: open ? 0.8 : 0.72))
         }
         .background(RoundedRectangle(cornerRadius: 15, style: .continuous)
             .fill(Color(white: 0.098)).opacity(open ? 1 : 0)
@@ -774,6 +759,7 @@ private struct SpinningSymbol: View {
 enum AppleColors {
     static let green = Color(red: 48 / 255, green: 209 / 255, blue: 88 / 255)     // #30D158
     static let red = Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255)       // #FF453A
+    static let yellow = Color(red: 255 / 255, green: 214 / 255, blue: 10 / 255)   // #FFD60A
     static func battery(_ level: Int?) -> Color { (level ?? 100) <= 20 ? red : green }
 }
 
@@ -831,39 +817,72 @@ private struct TurningAirPods: View {
     }
 }
 
-/// Mac charging as on iPhone: a battery outline whose green fill runs up
-/// to the level, the bolt springing in on top.
-private struct ChargingBattery: View {
+/// Battery messages as the iPhone shows them in the Dynamic Island:
+/// "Charging" in white with the level and battery in green; in Low Power
+/// Mode everything yellow; a low battery everything red. The battery fills
+/// to the level when the message appears.
+private struct BatteryStatus: View {
+    let notice: BatteryNotice
     let level: Int
     @StateObject private var appear = AppearFlag()
-    @StateObject private var bolt = AppearFlag()
+
+    private var title: String {
+        switch notice {
+        case .charging: "Charging"
+        case .lowPower: "Low Power"
+        case .lowBattery: "Low Battery"
+        }
+    }
+    private var accent: Color {
+        switch notice {
+        case .charging(let lowPower): lowPower ? AppleColors.yellow : AppleColors.green
+        case .lowPower: AppleColors.yellow
+        case .lowBattery: AppleColors.red
+        }
+    }
+    private var titleColor: Color {
+        if case .charging(false) = notice { return .white }
+        return accent
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(titleColor)
+                .lineLimit(1)
+                .fixedSize()
+            Spacer(minLength: 8)
+            Text("\(level)%")
+                .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                .foregroundStyle(accent)
+                .padding(.trailing, 5)
+            BatteryGlyph(level: level, color: accent, filled: appear.on)
+        }
+        .onAppear { appear.start(.easeOut(duration: 0.8).delay(0.12)) }
+    }
+}
+
+/// iOS's battery: rounded body with a dim track, the fill in the accent
+/// colour, and the small terminal on the right.
+private struct BatteryGlyph: View {
+    let level: Int
+    let color: Color
+    let filled: Bool
     var body: some View {
         let fraction = CGFloat(min(100, max(0, level))) / 100
         HStack(spacing: 1) {
             ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 3.5, style: .continuous)
-                    .stroke(Color.white.opacity(0.35), lineWidth: 1)
-                RoundedRectangle(cornerRadius: 2, style: .continuous)
-                    .fill(AppleColors.green)
-                    .frame(width: max(2, 19 * (appear.on ? fraction : 0)))
-                    .padding(2)
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(color.opacity(0.3))
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(color)
+                    .frame(width: max(3, 25 * (filled ? fraction : 0)))
             }
             .frame(width: 25, height: 12)
-            .overlay(
-                Image(systemName: "bolt.fill")
-                    .font(.system(size: 8.5, weight: .heavy))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.6), radius: 0.5)
-                    .scaleEffect(bolt.on ? 1 : 0.2)
-                    .opacity(bolt.on ? 1 : 0))
             RoundedRectangle(cornerRadius: 1, style: .continuous)
-                .fill(Color.white.opacity(0.35))
+                .fill(color.opacity(fraction >= 0.99 ? 1 : 0.4))
                 .frame(width: 1.5, height: 4)
-        }
-        .frame(height: 20)
-        .onAppear {
-            appear.start(.easeOut(duration: 0.8).delay(0.12))
-            bolt.start(.spring(response: 0.35, dampingFraction: 0.55).delay(0.25))
         }
     }
 }
