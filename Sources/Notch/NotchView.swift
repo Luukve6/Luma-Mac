@@ -177,7 +177,7 @@ struct IslandView: View {
             .frame(height: g.size(.compact).height)
         case .airpods(let info):
             HStack(spacing: 0) {
-                SpinningSymbol(name: info.symbol)
+                TurningAirPods(symbol: info.symbol)
                 Spacer()
                 BatteryRing(level: info.battery)
             }
@@ -186,14 +186,11 @@ struct IslandView: View {
             .frame(height: g.size(.compact).height)
         case .charging(let level):
             HStack(spacing: 0) {
-                Image(systemName: "bolt.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color(red: 0x77 / 255, green: 0xDB / 255, blue: 0x89 / 255))
-                    .frame(width: 22, height: 20)
+                ChargingBattery(level: level)
                 Spacer()
                 Text("\(level)%")
                     .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppleColors.green)
             }
             .padding(.leading, g.ear(.compact) + 10)
             .padding(.trailing, g.ear(.compact) + 10)
@@ -773,19 +770,100 @@ private struct SpinningSymbol: View {
     }
 }
 
+/// The colours iOS uses for battery levels (dark appearance).
+enum AppleColors {
+    static let green = Color(red: 48 / 255, green: 209 / 255, blue: 88 / 255)     // #30D158
+    static let red = Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255)       // #FF453A
+    static func battery(_ level: Int?) -> Color { (level ?? 100) <= 20 ? red : green }
+}
+
+/// As on iPhone: a ring in the battery colour on a dim track of the same
+/// colour; it fills from empty when it appears.
 private struct BatteryRing: View {
     let level: Int?
+    @StateObject private var appear = AppearFlag()
     var body: some View {
         let fraction = CGFloat(level ?? 0) / 100
-        let color = (level ?? 100) <= 20 ? Color(red: 1, green: 0.27, blue: 0.23) : Color(red: 0x77 / 255, green: 0xDB / 255, blue: 0x89 / 255)
+        let color = AppleColors.battery(level)
         ZStack {
-            Circle().stroke(color.opacity(0.22), lineWidth: 3)
-            Circle().trim(from: 0, to: fraction)
+            Circle().stroke(color.opacity(0.25), lineWidth: 3)
+            Circle().trim(from: 0, to: appear.on ? fraction : 0)
                 .stroke(color, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-                .animation(.easeOut(duration: 0.6), value: fraction)
         }
-        .frame(width: 14, height: 14)
-        .frame(width: 17, height: 17)
+        .frame(width: 15, height: 15)
+        .frame(width: 18, height: 18)
+        .onAppear { appear.start(.easeOut(duration: 0.7).delay(0.15)) }
+    }
+}
+
+/// Flips to true just after the view appears, so values can animate in.
+final class AppearFlag: ObservableObject {
+    @Published var on = false
+    func start(_ animation: Animation) {
+        guard !on else { return }
+        if NotchAnimation.reduceMotion { on = true; return }
+        DispatchQueue.main.async { withAnimation(animation) { self.on = true } }
+    }
+}
+
+/// The real AirPods (left and right bud, macOS's own product pictures)
+/// turning around their vertical axis, as the iPhone shows them; the SF
+/// Symbol where macOS has no picture for the model.
+private struct TurningAirPods: View {
+    let symbol: String
+    var body: some View {
+        if let buds = AirPodsArt.buds(for: symbol) {
+            TimelineView(.animation(paused: NotchAnimation.reduceMotion)) { context in
+                let t = context.date.timeIntervalSinceReferenceDate
+                HStack(spacing: -3) {
+                    Image(nsImage: buds.left).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+                    Image(nsImage: buds.right).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+                }
+                .frame(height: 21)
+                .rotation3DEffect(.degrees(NotchAnimation.reduceMotion ? 0 : (t * 150).truncatingRemainder(dividingBy: 360)),
+                                  axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+            }
+            .frame(width: 30, height: 24)
+        } else {
+            SpinningSymbol(name: symbol)
+        }
+    }
+}
+
+/// Mac charging as on iPhone: a battery outline whose green fill runs up
+/// to the level, the bolt springing in on top.
+private struct ChargingBattery: View {
+    let level: Int
+    @StateObject private var appear = AppearFlag()
+    @StateObject private var bolt = AppearFlag()
+    var body: some View {
+        let fraction = CGFloat(min(100, max(0, level))) / 100
+        HStack(spacing: 1) {
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                    .stroke(Color.white.opacity(0.35), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(AppleColors.green)
+                    .frame(width: max(2, 19 * (appear.on ? fraction : 0)))
+                    .padding(2)
+            }
+            .frame(width: 25, height: 12)
+            .overlay(
+                Image(systemName: "bolt.fill")
+                    .font(.system(size: 8.5, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.6), radius: 0.5)
+                    .scaleEffect(bolt.on ? 1 : 0.2)
+                    .opacity(bolt.on ? 1 : 0))
+            RoundedRectangle(cornerRadius: 1, style: .continuous)
+                .fill(Color.white.opacity(0.35))
+                .frame(width: 1.5, height: 4)
+        }
+        .frame(height: 20)
+        .onAppear {
+            appear.start(.easeOut(duration: 0.8).delay(0.12))
+            bolt.start(.spring(response: 0.35, dampingFraction: 0.55).delay(0.25))
+        }
     }
 }
