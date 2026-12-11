@@ -18,6 +18,7 @@
 | Switcher | Window switcher with previews · Shortcut (⌘⇥ / ⌥⇥) · Show window previews · Include minimized windows · Include apps without windows | uit · ⌘⇥ · aan · aan · aan |
 | Switcher | Restore minimized windows on ⌘⇥ · Only when no visible windows remain (niet actief als de vensterwisselaar ⌘⇥ vervangt) | aan · aan |
 | Notch Mirror | Enable Notch Mirror · Show camera icon in menu bar · Mirror the image · Size · Animation speed · Shortcut | aan · aan · aan · 320 × 240 · 1.0× · geen |
+| Notch Island | Spotify in the notch · Album art · AirPods animation · Unlock animation | aan · aan · aan · aan |
 | Permissions | Toegankelijkheid (verplicht) en Schermopname (optioneel, alleen voor voorvertoningen) | — |
 | About | Versie, Apple Silicon-status, licenties, lokale diagnostiek | — |
 
@@ -60,6 +61,15 @@ Alle instellingen worden direct opgeslagen (`~/Library/Preferences/nl.macshift.a
 - Optioneel een eigen sneltoets: Notch Mirror → Record Shortcut, druk een toets met ⌘, ⌥ of ⌃. ⌫ verwijdert de sneltoets.
 - Samen met Alcove: dicht heeft Notch Mirror geen venster en reageert het niet op de muis bij de notch. Open probeert het eiland boven Alcove te liggen (hoogste vensterniveau), maar Alcove tekent toch eroverheen als het zelf iets toont: daar kan een app zonder private API's niet bij.
 - Klep dicht (alleen externe schermen) → het eiland opent onder de bovenrand van het hoofdscherm.
+
+**Notch Island**
+- Spotify speelt → hoes links en golfbalkjes rechts naast de notch. Klik erop → de volledige speler (voortgang, shuffle, vorige, play/pauze, volgende, audio-uitgang). Klik ergens anders → weer klein.
+- Gepauzeerd → na 5 seconden verdwijnt het eiland.
+- AirPods verbinden → het eiland springt uit met je AirPods en het batterijniveau.
+- Mac ontgrendelen → een slotje gaat open in de notch.
+- De eerste keer vraagt macOS of MacShift Spotify mag bedienen (Automatisering) en om Bluetooth.
+- Werkt alleen met Spotify, en niet op het vergrendelscherm (dat kan alleen met private API's).
+- Sluit Alcove af: dat tekent in een eigen laag boven alles, waardoor twee eilanden over elkaar heen vallen.
 
 ## Menubalkicoon verborgen?
 

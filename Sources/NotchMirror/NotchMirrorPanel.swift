@@ -188,7 +188,7 @@ private struct LoadingPulse: View {
 }
 
 /// MacShift is never the active app: take clicks on the first click.
-private final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
+final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 

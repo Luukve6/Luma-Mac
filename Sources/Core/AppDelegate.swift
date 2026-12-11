@@ -56,9 +56,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             reconcile?()
             self?.menuBar.update()
             NotchMirrorController.shared.apply()
+            IslandController.shared.apply()
         }
         menuBar.update()
         NotchMirrorController.shared.apply()   // independent of the tweaks
+        IslandController.shared.apply()
 
         let firstLaunch = !settings.hasCompletedFirstLaunch
         settings.hasCompletedFirstLaunch = true

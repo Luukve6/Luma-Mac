@@ -1,0 +1,369 @@
+//
+//  IslandView.swift
+//  MacShift
+//
+//  What the notch island draws: one black notch-shaped surface whose size
+//  springs between states, with the content of the current state inside.
+//
+
+import AppKit
+import SwiftUI
+import CoreAudio
+
+enum IslandMode: Equatable {
+    case hidden, music, musicExpanded, unlock
+    case airpods(AirPodsInfo)
+
+    var shape: IslandShape {
+        switch self {
+        case .hidden: return .collapsed
+        case .music: return .music
+        case .musicExpanded: return .musicExpanded
+        case .unlock: return .unlock
+        case .airpods: return .airpods
+        }
+    }
+}
+
+final class IslandModel: ObservableObject {
+    @Published var geometry: IslandGeometry
+    @Published var mode: IslandMode = .hidden
+    @Published var size: CGSize
+    @Published var radius: CGFloat
+    @Published var ear: CGFloat
+    @Published var contentOpacity: Double = 0
+    @Published var unlocked = false
+    @Published var bounce = 0
+
+    var onTap: () -> Void = {}
+
+    init(geometry: IslandGeometry) {
+        self.geometry = geometry
+        size = geometry.size(.collapsed)
+        radius = geometry.radius(.collapsed)
+        ear = geometry.ear(.collapsed)
+    }
+
+    func setShape(_ shape: IslandShape) {
+        size = geometry.size(shape)
+        radius = geometry.radius(shape)
+        ear = geometry.ear(shape)
+    }
+}
+
+struct IslandView: View {
+    @ObservedObject var model: IslandModel
+    @ObservedObject var spotify: SpotifyBridge
+
+    var body: some View {
+        let outline = NotchShape(bottomRadius: model.radius, ear: model.ear)
+        ZStack(alignment: .top) {
+            outline.fill(Color.black)
+            content
+                .frame(width: model.geometry.size(model.mode.shape).width,
+                       height: model.geometry.size(model.mode.shape).height)
+                .opacity(model.contentOpacity)
+                .blur(radius: (1 - model.contentOpacity) * 6)
+        }
+        .frame(width: model.size.width + 2 * model.ear, height: model.size.height, alignment: .top)
+        .clipShape(outline)
+        .contentShape(outline)
+        .onTapGesture { model.onTap() }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    @ViewBuilder private var content: some View {
+        let h = model.geometry.h
+        let inset = model.geometry.ear(model.mode.shape) + 9
+        switch model.mode {
+        case .hidden:
+            Color.clear
+        case .music:
+            HStack(spacing: 0) {
+                Artwork(image: spotify.artwork, corner: 5).frame(width: h - 12, height: h - 12)
+                Spacer()
+                WaveformBars(color: spotify.accent, playing: spotify.isPlaying).frame(width: 18, height: 14)
+            }
+            .padding(.horizontal, inset)
+        case .musicExpanded:
+            MusicPlayer(spotify: spotify, topInset: max(14, h - 14))
+        case .unlock:
+            HStack {
+                Image(systemName: model.unlocked ? "lock.open.fill" : "lock.fill")
+                    .contentTransition(.symbolEffect(.replace))
+                    .font(.system(size: h * 0.46, weight: .semibold))
+                    .foregroundStyle(.white)
+                Spacer()
+            }
+            .padding(.horizontal, inset)
+        case .airpods(let info):
+            HStack(spacing: 0) {
+                Image(systemName: info.symbol)
+                    .font(.system(size: h * 0.5, weight: .regular))
+                    .foregroundStyle(.white)
+                    .symbolEffect(.bounce, value: model.bounce)
+                Spacer()
+                if let battery = info.battery {
+                    let color: Color = battery <= 20 ? .red : .green
+                    HStack(spacing: 6) {
+                        Text("\(battery)%").font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(color)
+                        ZStack {
+                            Circle().stroke(color.opacity(0.25), lineWidth: 2.5)
+                            Circle().trim(from: 0, to: CGFloat(battery) / 100)
+                                .stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                                .rotationEffect(.degrees(-90))
+                        }
+                        .frame(width: 15, height: 15)
+                    }
+                    .transition(.opacity.combined(with: .scale(scale: 0.8)))
+                } else {
+                    Text("Connected").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
+                }
+            }
+            .padding(.horizontal, inset)
+        }
+    }
+}
+
+private struct Artwork: View {
+    let image: NSImage?
+    let corner: CGFloat
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: corner, style: .continuous).fill(Color(white: 0.16))
+            if let image {
+                Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+            } else {
+                Image(systemName: "music.note").foregroundStyle(.white.opacity(0.5))
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+    }
+}
+
+/// The open player: cover and titles, progress, and the controls.
+private struct MusicPlayer: View {
+    @ObservedObject var spotify: SpotifyBridge
+    let topInset: CGFloat
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Artwork(image: spotify.artwork, corner: 10).frame(width: 56, height: 56)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(spotify.track?.name ?? "Not Playing")
+                        .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                    Text(spotify.track?.artist ?? "Spotify")
+                        .font(.system(size: 13)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                WaveformBars(color: spotify.accent, playing: spotify.isPlaying).frame(width: 22, height: 16)
+            }
+            .padding(.top, topInset)
+
+            ProgressRow(spotify: spotify).padding(.top, 12)
+
+            HStack {
+                ControlButton(symbol: "shuffle", size: 15, dimmed: !spotify.shuffling) { spotify.toggleShuffle() }
+                Spacer()
+                ControlButton(symbol: "backward.fill", size: 20) { spotify.previous() }
+                Spacer()
+                ControlButton(symbol: spotify.isPlaying ? "pause.fill" : "play.fill", size: 26) { spotify.playPause() }
+                    .contentTransition(.symbolEffect(.replace))
+                Spacer()
+                ControlButton(symbol: "forward.fill", size: 20) { spotify.next() }
+                Spacer()
+                OutputButton()
+            }
+            .padding(.top, 10)
+            .padding(.horizontal, 4)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 22)
+    }
+}
+
+private struct ProgressRow: View {
+    @ObservedObject var spotify: SpotifyBridge
+
+    var body: some View {
+        // Ticks twice a second only while the player is open and playing.
+        TimelineView(.periodic(from: .now, by: spotify.isPlaying ? 0.5 : 3600)) { context in
+            let duration = max(1, spotify.track?.duration ?? 1)
+            let position = spotify.currentPosition(at: context.date)
+            HStack(spacing: 10) {
+                Text(Self.time(position)).frame(width: 36, alignment: .leading)
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.white.opacity(0.2))
+                        Capsule().fill(Color.white.opacity(0.75))
+                            .frame(width: geo.size.width * CGFloat(position / duration))
+                    }
+                    .frame(height: 6)
+                    .frame(maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 0).onEnded { value in
+                        let fraction = min(1, max(0, value.location.x / max(1, geo.size.width)))
+                        spotify.seek(to: Double(fraction) * duration)
+                    })
+                }
+                .frame(height: 14)
+                Text("-" + Self.time(max(0, duration - position))).frame(width: 40, alignment: .trailing)
+            }
+            .font(.system(size: 11, weight: .medium).monospacedDigit())
+            .foregroundStyle(.white.opacity(0.55))
+        }
+    }
+
+    static func time(_ seconds: Double) -> String {
+        let s = Int(seconds.rounded(.down))
+        return String(format: "%d:%02d", s / 60, s % 60)
+    }
+}
+
+private struct ControlButton: View {
+    let symbol: String
+    let size: CGFloat
+    var dimmed = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: size, weight: .semibold))
+                .foregroundStyle(.white.opacity(dimmed ? 0.35 : 1))
+                .frame(width: 36, height: 32)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+    }
+}
+
+private struct PressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.86 : 1)
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+    }
+}
+
+/// Picks the Mac's audio output, like the system's own player.
+private struct OutputButton: View {
+    var body: some View {
+        Button {
+            OutputMenu.shared.show()
+        } label: {
+            Image(systemName: OutputMenu.symbol(for: OutputMenu.currentName))
+                .font(.system(size: 17, weight: .regular))
+                .foregroundStyle(.white.opacity(0.6))
+                .frame(width: 36, height: 32)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+    }
+}
+
+final class OutputMenu: NSObject {
+    static let shared = OutputMenu()
+
+    static var currentName: String {
+        let id = AudioOutputs.defaultDevice
+        return AudioOutputs.all().first { $0.id == id }?.name ?? ""
+    }
+
+    static func symbol(for name: String) -> String {
+        let n = name.lowercased()
+        if n.contains("airpods max") { return "airpodsmax" }
+        if n.contains("airpods pro") { return "airpods.pro" }
+        if n.contains("airpods") { return "airpods" }
+        if n.contains("headphone") || n.contains("koptelefoon") { return "headphones" }
+        if n.contains("display") || n.contains("hdmi") || n.contains("hp ") { return "display" }
+        return "laptopcomputer"
+    }
+
+    func show() {
+        let menu = NSMenu()
+        let current = AudioOutputs.defaultDevice
+        for device in AudioOutputs.all() {
+            let item = NSMenuItem(title: device.name, action: #selector(pick(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = Int(device.id)
+            item.state = device.id == current ? .on : .off
+            item.image = NSImage(systemSymbolName: Self.symbol(for: device.name), accessibilityDescription: nil)
+            menu.addItem(item)
+        }
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+    }
+
+    @objc private func pick(_ item: NSMenuItem) {
+        AudioOutputs.setDefault(AudioDeviceID(item.tag))
+    }
+}
+
+/// Five bars bouncing in the cover's color. Core Animation runs them in
+/// the render server, so they cost MacShift nothing while they play.
+struct WaveformBars: NSViewRepresentable {
+    var color: NSColor
+    var playing: Bool
+
+    func makeNSView(context: Context) -> BarsView { BarsView() }
+    func updateNSView(_ view: BarsView, context: Context) { view.update(color: color, playing: playing) }
+
+    final class BarsView: NSView {
+        private var bars: [CALayer] = []
+        private var isPlaying: Bool?
+
+        override init(frame: NSRect) {
+            super.init(frame: frame)
+            wantsLayer = true
+            for _ in 0..<5 {
+                let bar = CALayer()
+                bar.cornerRadius = 1.25
+                layer?.addSublayer(bar)
+                bars.append(bar)
+            }
+        }
+        required init?(coder: NSCoder) { fatalError() }
+
+        override func layout() {
+            super.layout()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            let w: CGFloat = 2.5
+            let gap = (bounds.width - w * CGFloat(bars.count)) / CGFloat(bars.count - 1)
+            for (i, bar) in bars.enumerated() {
+                bar.bounds = CGRect(x: 0, y: 0, width: w, height: bounds.height)
+                bar.position = CGPoint(x: CGFloat(i) * (w + gap) + w / 2, y: bounds.midY)
+            }
+            CATransaction.commit()
+        }
+
+        func update(color: NSColor, playing: Bool) {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            bars.forEach { $0.backgroundColor = color.withAlphaComponent(0.9).cgColor }
+            CATransaction.commit()
+            guard playing != isPlaying else { return }
+            isPlaying = playing
+            let rests: [CGFloat] = [0.35, 0.6, 0.45, 0.7, 0.4]
+            for (i, bar) in bars.enumerated() {
+                bar.removeAllAnimations()
+                if playing {
+                    bar.transform = CATransform3DIdentity
+                    let a = CABasicAnimation(keyPath: "transform.scale.y")
+                    a.fromValue = 0.25
+                    a.toValue = 1.0
+                    a.duration = [0.42, 0.33, 0.51, 0.38, 0.46][i]
+                    a.autoreverses = true
+                    a.repeatCount = .infinity
+                    a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                    a.beginTime = CACurrentMediaTime() + Double(i) * 0.07
+                    bar.add(a, forKey: "wave")
+                } else {
+                    bar.transform = CATransform3DMakeScale(1, rests[i] * 0.5, 1)
+                }
+            }
+        }
+    }
+}

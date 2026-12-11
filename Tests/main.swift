@@ -167,5 +167,16 @@ expect(big.cameraSize == CGSize(width: 480, height: 360) && big.panelFrame.width
 let vn = NotchLayout.virtualNotch(screenFrame: CGRect(x: 0, y: 0, width: 1920, height: 1080), menuBarHeight: 24)
 expect(vn == CGRect(x: 865, y: 1056, width: 190, height: 24), "no notch: virtual notch centered under the top edge")
 
+// MARK: Notch Island geometry
+
+let ig = IslandGeometry(notch: CGRect(x: 645.5, y: 924, width: 179, height: 32), screenTop: 956)
+expect(ig.size(.collapsed) == CGSize(width: 179, height: 32), "collapsed island is the notch")
+expect(ig.size(.music).height == 32 && ig.size(.music).width > 179, "music activity widens around the notch at notch height")
+expect(ig.size(.airpods).width > ig.size(.music).width, "AirPods activity is wider than the music activity")
+expect(ig.size(.musicExpanded).width >= IslandGeometry.expandedWidth && ig.size(.musicExpanded).height >= 160, "player is at least 380 x 160")
+expect(abs(ig.islandRect(.music).midX - 735) < 0.01 && ig.islandRect(.music).maxY == 956, "island is centered on the notch, flush with the top edge")
+expect(ig.maxFrame.contains(ig.islandRect(.musicExpanded)), "panel holds the open player")
+expect(ig.tightFrame(.music).maxY == 956 && ig.tightFrame(.music).width >= ig.islandRect(.music).width, "tight panel wraps the activity")
+
 print("\(passes) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

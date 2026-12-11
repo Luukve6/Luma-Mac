@@ -37,6 +37,10 @@ final class SettingsStore: ObservableObject {
         case windowSwitcherShowPreviews
         case windowSwitcherIncludeMinimized
         case windowSwitcherIncludeAppsWithoutWindows
+        case islandMusic
+        case islandAirPods
+        case islandUnlock
+        case islandArtwork
         case notchMirrorEnabled
         case notchMirrorShowIcon
         case notchMirrorMirrored
@@ -74,6 +78,10 @@ final class SettingsStore: ObservableObject {
     @Published var windowSwitcherIncludeMinimized: Bool { didSet { store(.windowSwitcherIncludeMinimized, windowSwitcherIncludeMinimized) } }
     @Published var windowSwitcherIncludeAppsWithoutWindows: Bool { didSet { store(.windowSwitcherIncludeAppsWithoutWindows, windowSwitcherIncludeAppsWithoutWindows) } }
 
+    @Published var islandMusic: Bool { didSet { store(.islandMusic, islandMusic) } }
+    @Published var islandAirPods: Bool { didSet { store(.islandAirPods, islandAirPods) } }
+    @Published var islandUnlock: Bool { didSet { store(.islandUnlock, islandUnlock) } }
+    @Published var islandArtwork: Bool { didSet { store(.islandArtwork, islandArtwork) } }
     @Published var notchMirrorEnabled: Bool { didSet { store(.notchMirrorEnabled, notchMirrorEnabled) } }
     @Published var notchMirrorShowIcon: Bool { didSet { store(.notchMirrorShowIcon, notchMirrorShowIcon) } }
     @Published var notchMirrorMirrored: Bool { didSet { store(.notchMirrorMirrored, notchMirrorMirrored) } }
@@ -108,6 +116,10 @@ final class SettingsStore: ObservableObject {
         Key.windowSwitcherShowPreviews.rawValue: true,
         Key.windowSwitcherIncludeMinimized.rawValue: true,
         Key.windowSwitcherIncludeAppsWithoutWindows.rawValue: true,
+        Key.islandMusic.rawValue: true,
+        Key.islandAirPods.rawValue: true,
+        Key.islandUnlock.rawValue: true,
+        Key.islandArtwork.rawValue: true,
         Key.notchMirrorEnabled.rawValue: true,
         Key.notchMirrorShowIcon.rawValue: true,
         Key.notchMirrorMirrored.rawValue: true,
@@ -137,6 +149,10 @@ final class SettingsStore: ObservableObject {
         windowSwitcherShowPreviews = defaults.bool(forKey: Key.windowSwitcherShowPreviews.rawValue)
         windowSwitcherIncludeMinimized = defaults.bool(forKey: Key.windowSwitcherIncludeMinimized.rawValue)
         windowSwitcherIncludeAppsWithoutWindows = defaults.bool(forKey: Key.windowSwitcherIncludeAppsWithoutWindows.rawValue)
+        islandMusic = defaults.bool(forKey: Key.islandMusic.rawValue)
+        islandAirPods = defaults.bool(forKey: Key.islandAirPods.rawValue)
+        islandUnlock = defaults.bool(forKey: Key.islandUnlock.rawValue)
+        islandArtwork = defaults.bool(forKey: Key.islandArtwork.rawValue)
         notchMirrorEnabled = defaults.bool(forKey: Key.notchMirrorEnabled.rawValue)
         notchMirrorShowIcon = defaults.bool(forKey: Key.notchMirrorShowIcon.rawValue)
         notchMirrorMirrored = defaults.bool(forKey: Key.notchMirrorMirrored.rawValue)
@@ -176,6 +192,10 @@ final class SettingsStore: ObservableObject {
         windowSwitcherShowPreviews = defaults.bool(forKey: Key.windowSwitcherShowPreviews.rawValue)
         windowSwitcherIncludeMinimized = defaults.bool(forKey: Key.windowSwitcherIncludeMinimized.rawValue)
         windowSwitcherIncludeAppsWithoutWindows = defaults.bool(forKey: Key.windowSwitcherIncludeAppsWithoutWindows.rawValue)
+        islandMusic = defaults.bool(forKey: Key.islandMusic.rawValue)
+        islandAirPods = defaults.bool(forKey: Key.islandAirPods.rawValue)
+        islandUnlock = defaults.bool(forKey: Key.islandUnlock.rawValue)
+        islandArtwork = defaults.bool(forKey: Key.islandArtwork.rawValue)
         notchMirrorEnabled = defaults.bool(forKey: Key.notchMirrorEnabled.rawValue)
         notchMirrorShowIcon = defaults.bool(forKey: Key.notchMirrorShowIcon.rawValue)
         notchMirrorMirrored = defaults.bool(forKey: Key.notchMirrorMirrored.rawValue)

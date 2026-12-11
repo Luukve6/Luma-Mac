@@ -11,7 +11,7 @@ import SwiftUI
 import AppKit
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, dock, windows, switcher, notchMirror, permissions, about
+    case general, dock, windows, switcher, notchMirror, island, permissions, about
     var id: String { rawValue }
 
     var title: String {
@@ -21,6 +21,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .windows: "Windows"
         case .switcher: "Switcher"
         case .notchMirror: "Notch Mirror"
+        case .island: "Notch Island"
         case .permissions: "Permissions"
         case .about: "About"
         }
@@ -33,6 +34,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .windows: "macwindow"
         case .switcher: "command"
         case .notchMirror: "camera"
+        case .island: "capsule.fill"
         case .permissions: "hand.raised"
         case .about: "info.circle"
         }
@@ -76,6 +78,7 @@ struct SettingsView: View {
                 case .windows: WindowsPane()
                 case .switcher: SwitcherPane()
                 case .notchMirror: NotchMirrorPane()
+                case .island: IslandPane()
                 case .permissions: PermissionsPane()
                 case .about: AboutPane(ui: navigation)
                 }
@@ -390,6 +393,33 @@ private struct NotchMirrorPane: View {
             }
         }
         .onDisappear { recorder.stop() }
+    }
+}
+
+// MARK: - Notch Island
+
+private struct IslandPane: View {
+    @ObservedObject var settings = SettingsStore.shared
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Spotify in the notch", isOn: $settings.islandMusic)
+                Toggle("Album art", isOn: $settings.islandArtwork)
+                    .disabled(!settings.islandMusic)
+            } footer: {
+                Explanation(text: "While Spotify plays, the cover and a small waveform sit around the notch. Click it for the player: progress, shuffle, previous, play/pause, next and the audio output. Album art is downloaded from Spotify's image server, one small picture per song. macOS asks once whether MacShift may control Spotify.")
+            }
+            Section {
+                Toggle("AirPods animation", isOn: $settings.islandAirPods)
+                Toggle("Unlock animation", isOn: $settings.islandUnlock)
+            } footer: {
+                Explanation(text: "AirPods: the island shows your AirPods and their battery when they connect (macOS asks once for Bluetooth). Unlock: a lock opens in the notch right after you unlock the Mac. The lock screen itself can't show the island: that needs private macOS APIs.")
+            }
+            Section {
+                Explanation(text: "Quit Alcove (or another notch app) to use the island: such apps draw in a private layer above every window, so two islands would overlap. While Notch Mirror is open, the island steps aside.")
+            }
+        }
     }
 }
 

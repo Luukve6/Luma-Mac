@@ -49,6 +49,7 @@ tests() {
         Sources/WindowManagement/WindowAnimator.swift \
         Sources/WindowSwitcher/WindowSwitcherPlanner.swift \
         Sources/NotchMirror/NotchLayout.swift \
+        Sources/Island/IslandGeometry.swift \
         Sources/Utilities/AX.swift \
         Tests/main.swift
     "$BUILD/LogicTests"
@@ -63,7 +64,7 @@ release() {
 
     # shellcheck disable=SC2086
     swiftc -O -wmo -target "$TARGET" -module-name "$APP" \
-        -framework AppKit -framework SwiftUI -framework ServiceManagement -framework ScreenCaptureKit -framework AVFoundation -framework Carbon \
+        -framework AppKit -framework SwiftUI -framework ServiceManagement -framework ScreenCaptureKit -framework AVFoundation -framework Carbon -framework IOBluetooth -framework CoreAudio \
         -o "$BUNDLE/Contents/MacOS/$APP" $SOURCES
     strip -x "$BUNDLE/Contents/MacOS/$APP" 2>/dev/null || true
 

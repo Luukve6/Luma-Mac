@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.6.0 — 2026-12-11
+
+### Added
+- **Notch Island** (new settings pane), built on public APIs only:
+  - **Spotify**: while a song plays, its cover and a waveform in the cover's color sit around the notch. Click for the player: title and artist, progress (click to seek), shuffle, previous, play/pause, next, and an audio output menu. Data comes from Spotify's own notifications and AppleScript (asks once for Automation permission); covers are downloaded from Spotify's image server. A paused song disappears after 5 seconds.
+  - **AirPods**: when AirPods or Beats connect, the island pops out with their icon and battery level (IOBluetooth connect notifications; levels from `system_profiler`).
+  - **Unlock**: a lock opens in the notch right after you unlock the Mac (`com.apple.screenIsUnlocked`).
+- The waveform runs in Core Animation: 0.0% CPU for MacShift while music plays (measured).
+- While Notch Mirror is open, the island steps aside.
+
+### Known limits
+- Only Spotify: the system-wide Now Playing API (MediaRemote) is private.
+- Nothing on the lock screen: drawing there needs private window-server calls (Alcove uses `CGSSpaceCreate` / `CGSSpaceSetAbsoluteLevel`).
+- Run it without Alcove: Alcove draws in a private layer above every window, so both islands would overlap.
+
 ## 1.5.1 — 2026-12-11
 
 ### Added

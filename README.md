@@ -13,6 +13,7 @@ No subscriptions, no network, no telemetry, no dependencies.</p>
 | **Restore on ⌘⇥** | The native app switcher stays untouched. When you switch to an app whose windows are all minimized, its most recently minimized window is restored and focused. |
 | **Window switcher** (optional) | Alt+Tab-style: ⌘⇥ (or ⌥⇥) shows a grid of window previews; release to switch to that *window*. Previews need the optional Screen Recording permission; without it, icons and titles. |
 | **Notch Mirror** | Separate camera icon in the menu bar: the notch grows into a Dynamic Island–style black island with a live, mirrored FaceTime camera view. Space takes a photo (saved to ~/Pictures). Closes on a second click, a click elsewhere or Esc; the camera runs only while it is open. |
+| **Notch Island** | Spotify's song as a live activity around the notch (click for the full player), a pop-out with battery when AirPods connect, and a lock that opens when you unlock the Mac. Public APIs only, so Spotify only and nothing on the lock screen. |
 | **Windows-style maximize** | The green button fills the screen's visible area (menu bar and Dock stay, same Space). A second click goes to native full screen (menu bar and Dock hidden); ⌥-click on a maximized window restores the original frame. |
 
 Every tweak can be switched on or off on its own, and **Pause all tweaks** restores standard macOS behaviour in one click.
@@ -51,6 +52,7 @@ Sources/
   Dock/              DockClickTweak + pure DockClickPlanner
   AppSwitcher/       AppSwitcherTweak + pure SwitcherRestorePlanner
   WindowManagement/  MaximizeTweak (event tap) + pure MaximizePlanner
+  Island/            notch island: controller, view, Spotify bridge, AirPods monitor, audio outputs, pure IslandGeometry
   NotchMirror/       camera mirror in the notch: controller, island panel, AVFoundation preview, hotkey, pure NotchLayout
   WindowSwitcher/    WindowSwitcherTweak (keyboard tap), catalog, ScreenCaptureKit thumbnails, panel + pure planner
   Permissions/       PermissionMonitor (Accessibility, revocation handling)

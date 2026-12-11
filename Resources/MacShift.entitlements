@@ -8,5 +8,9 @@
          No network, no Apple Events, no sandbox exceptions. -->
     <key>com.apple.security.device.camera</key>
     <true/>
+    <!-- Notch island: reads and controls Spotify through its AppleScript
+         interface (asks once for Automation permission). -->
+    <key>com.apple.security.automation.apple-events</key>
+    <true/>
 </dict>
 </plist>

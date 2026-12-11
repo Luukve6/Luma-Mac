@@ -1,0 +1,308 @@
+//
+//  IslandController.swift
+//  MacShift
+//
+//  The notch island: Spotify's song as a small live activity around the
+//  notch (click it for the full player), a pop-out when AirPods connect,
+//  and a lock that opens when you unlock the Mac. Independent of the
+//  tweaks, like Notch Mirror; while the mirror is open the island steps
+//  aside.
+//
+//  Nothing is on screen and nothing runs while there is nothing to show:
+//  the window exists only while a state is visible, and every source is
+//  event-driven (Spotify's notifications, IOBluetooth, the unlock
+//  notification). No hover detection.
+//
+//  Limits of public APIs, compared with apps like Alcove: no music from
+//  other players than Spotify (the system-wide Now Playing API is
+//  private), nothing on the lock screen (that needs private window-server
+//  calls), and AirPods battery comes from system_profiler.
+//
+
+import AppKit
+import SwiftUI
+
+final class IslandController {
+    static let shared = IslandController()
+
+    let spotify = SpotifyBridge()
+    private let airpods = AirPodsMonitor()
+    private let settings = SettingsStore.shared
+    private var model: IslandModel?
+    private var panel: IslandPanel?
+
+    private var suspended = false
+    private var expanded = false
+    private var activity: IslandMode?
+    private var activityGeneration = 0
+    private var pausedAt: Date?
+    private var renderGeneration = 0
+    private var monitors: [Any] = []
+    private var observers: [NSObjectProtocol] = []
+    private var started = false
+
+    private init() {
+        spotify.onChange = { [weak self] in self?.spotifyChanged() }
+        airpods.onConnect = { [weak self] info in self?.showAirPods(info) }
+        airpods.onBattery = { [weak self] info in self?.updateAirPods(info) }
+    }
+
+    // MARK: Settings
+
+    func apply() {
+        spotify.downloadArtwork = settings.islandArtwork
+        if settings.islandMusic { spotify.start() } else { spotify.stop() }
+        if settings.islandAirPods { airpods.start() } else { airpods.stop() }
+        if !started {
+            started = true
+            let dnc = DistributedNotificationCenter.default()
+            observers.append(dnc.addObserver(forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in
+                self?.showUnlock()
+            })
+            observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+                self?.screenChanged()
+            })
+        }
+        render()
+    }
+
+    /// Notch Mirror is opening (true) or has closed (false).
+    func setSuspended(_ value: Bool) {
+        guard suspended != value else { return }
+        suspended = value
+        if value {
+            expanded = false
+            removeMonitors()
+            hideNow()
+        } else {
+            render()
+        }
+    }
+
+    // MARK: Sources
+
+    private func spotifyChanged() {
+        if spotify.isPlaying { pausedAt = nil }
+        else if pausedAt == nil, spotify.track != nil {
+            pausedAt = Date()
+            // A paused song stays a few seconds, then the island goes.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5.2) { [weak self] in self?.render() }
+        }
+        if spotify.track == nil { expanded = false }
+        render()
+    }
+
+    private func showUnlock() {
+        guard settings.islandUnlock else { return }
+        model?.unlocked = false
+        if model == nil { _ = ensureModel() }
+        model?.unlocked = false
+        showActivity(.unlock, for: 1.9)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { [weak self] in
+            guard let self, self.activity == .unlock else { return }
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { self.model?.unlocked = true }
+        }
+    }
+
+    private func showAirPods(_ info: AirPodsInfo) {
+        guard settings.islandAirPods else { return }
+        showActivity(.airpods(info), for: 3.5)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in self?.model?.bounce += 1 }
+    }
+
+    private func updateAirPods(_ info: AirPodsInfo) {
+        guard case .airpods(let current) = activity, current.name == info.name else { return }
+        activity = .airpods(info)
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { model?.mode = .airpods(info) }
+        extendActivity(by: 2.5)
+    }
+
+    private func showActivity(_ mode: IslandMode, for seconds: Double) {
+        activity = mode
+        activityGeneration += 1
+        let generation = activityGeneration
+        render()
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            guard let self, self.activityGeneration == generation else { return }
+            self.activity = nil
+            self.render()
+        }
+    }
+
+    private func extendActivity(by seconds: Double) {
+        guard let activity else { return }
+        activityGeneration += 1
+        let generation = activityGeneration
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            guard let self, self.activityGeneration == generation, self.activity == activity else { return }
+            self.activity = nil
+            self.render()
+        }
+    }
+
+    // MARK: State → screen
+
+    private var desiredMode: IslandMode {
+        if suspended { return .hidden }
+        if let activity { return activity }
+        guard settings.islandMusic, spotify.track != nil else { return .hidden }
+        if expanded { return .musicExpanded }
+        if spotify.isPlaying { return .music }
+        if let pausedAt, Date().timeIntervalSince(pausedAt) < 5 { return .music }
+        return .hidden
+    }
+
+    private func geometry() -> IslandGeometry? {
+        guard let layout = NotchScreen.layout(scale: 1) else { return nil }
+        return IslandGeometry(notch: layout.notch, screenTop: layout.screenTop)
+    }
+
+    private func ensureModel() -> IslandModel? {
+        guard let geometry = geometry() else { return nil }
+        if let model { model.geometry = geometry; return model }
+        let model = IslandModel(geometry: geometry)
+        model.onTap = { [weak self] in self?.tapped() }
+        self.model = model
+        return model
+    }
+
+    private func render() {
+        let target = desiredMode
+        if target == .hidden {
+            collapseAndHide()
+            return
+        }
+        guard let model = ensureModel() else { return }
+        let panel = self.panel ?? IslandPanel(model: model, spotify: spotify)
+        self.panel = panel
+        let wasVisible = panel.isVisible && model.mode != .hidden
+        guard !wasVisible || model.mode != target else { return }
+        renderGeneration += 1
+        let generation = renderGeneration
+
+        panel.setFrame(model.geometry.maxFrame, display: false)
+        if !wasVisible {
+            var t = Transaction(); t.disablesAnimations = true
+            withTransaction(t) {
+                model.setShape(.collapsed)
+                model.contentOpacity = 0
+                model.mode = target
+            }
+            panel.orderFrontRegardless()
+            grow(model, to: target)
+        } else {
+            // Fade the old content, morph the shape, bring the new content in.
+            withAnimation(.easeOut(duration: 0.12)) { model.contentOpacity = 0 }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+                guard let self, self.renderGeneration == generation else { return }
+                var t = Transaction(); t.disablesAnimations = true
+                withTransaction(t) { model.mode = target }
+                self.grow(model, to: target)
+            }
+        }
+        if target == .musicExpanded { installMonitors() } else { removeMonitors() }
+        // Once the spring has settled, shrink the window to the island so
+        // the rest of the menu bar stays clickable.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in
+            guard let self, self.renderGeneration == generation, let panel = self.panel, model.mode == target else { return }
+            panel.setFrame(model.geometry.tightFrame(target.shape), display: false)
+        }
+    }
+
+    private func grow(_ model: IslandModel, to target: IslandMode) {
+        let shape = target.shape
+        let big = shape == .musicExpanded
+        withAnimation(big ? .spring(response: 0.48, dampingFraction: 0.78) : .spring(response: 0.4, dampingFraction: 0.74)) {
+            model.setShape(shape)
+        }
+        withAnimation(.easeOut(duration: 0.28).delay(big ? 0.14 : 0.1)) { model.contentOpacity = 1 }
+    }
+
+    private func collapseAndHide() {
+        removeMonitors()
+        guard let model, let panel, panel.isVisible, model.mode != .hidden else { return }
+        renderGeneration += 1
+        let generation = renderGeneration
+        panel.setFrame(model.geometry.maxFrame, display: false)
+        withAnimation(.easeOut(duration: 0.18)) { model.contentOpacity = 0 }
+        withAnimation(.smooth(duration: 0.5).delay(0.08)) { model.setShape(.collapsed) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
+            guard let self, self.renderGeneration == generation else { return }
+            model.mode = .hidden
+            self.panel?.orderOut(nil)
+        }
+    }
+
+    private func hideNow() {
+        renderGeneration += 1
+        model?.mode = .hidden
+        model?.setShape(.collapsed)
+        model?.contentOpacity = 0
+        panel?.orderOut(nil)
+    }
+
+    private func screenChanged() {
+        hideNow()
+        model = nil
+        panel?.contentView = nil
+        panel = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.render() }
+    }
+
+    // MARK: Clicks
+
+    private func tapped() {
+        guard let model else { return }
+        if model.mode == .music { expanded = true; render() }
+    }
+
+    private func collapsePlayer() {
+        guard expanded else { return }
+        expanded = false
+        render()
+    }
+
+    private func installMonitors() {
+        guard monitors.isEmpty else { return }
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
+            self?.collapsePlayer()
+        }) { monitors.append(m) }
+        // Clicks in MacShift's own windows, including the island's margin.
+        if let m = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] event in
+            guard let self, let model = self.model else { return event }
+            if !model.geometry.islandRect(.musicExpanded).contains(NSEvent.mouseLocation),
+               event.window is IslandPanel || event.window?.className.contains("Menu") == false {
+                self.collapsePlayer()
+            }
+            return event
+        }) { monitors.append(m) }
+    }
+
+    private func removeMonitors() {
+        monitors.forEach(NSEvent.removeMonitor)
+        monitors.removeAll()
+    }
+}
+
+final class IslandPanel: NSPanel {
+    init(model: IslandModel, spotify: SpotifyBridge) {
+        super.init(contentRect: model.geometry.maxFrame, styleMask: [.borderless, .nonactivatingPanel],
+                   backing: .buffered, defer: true)
+        level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.maximumWindow)))
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        hidesOnDeactivate = false
+        isReleasedWhenClosed = false
+        animationBehavior = .none
+        isMovable = false
+        let host = FirstClickHostingView(rootView: IslandView(model: model, spotify: spotify))
+        host.autoresizingMask = [.width, .height]
+        contentView = host
+    }
+
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+}

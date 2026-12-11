@@ -111,6 +111,7 @@ final class NotchMirrorController: NSObject {
               let layout = NotchScreen.layout(scale: CGFloat(min(1.6, max(0.6, settings.notchMirrorSize)))) else { return }
         isOpen = true
         refreshIcon()
+        IslandController.shared.setSuspended(true)   // the mirror takes the notch
         Log.core.debug("notch mirror open: notch=\(String(describing: layout.notch), privacy: .public) physical=\(layout.hasPhysicalNotch) panel=\(String(describing: layout.panelFrame), privacy: .public)")
 
         let model = self.model ?? NotchMirrorModel(layout: layout)
@@ -155,7 +156,7 @@ final class NotchMirrorController: NSObject {
         isOpen = false
         refreshIcon()
         removeMonitors()
-        guard let model, let panel else { camera.stop(); return }
+        guard let model, let panel else { camera.stop(); IslandController.shared.setSuspended(false); return }
         hideGeneration += 1
         let generation = hideGeneration
         let hide = { [weak self] in
@@ -169,6 +170,7 @@ final class NotchMirrorController: NSObject {
             self.panel = nil
             self.model = nil
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { _ = malloc_zone_pressure_relief(nil, 0) }
+            IslandController.shared.setSuspended(false)
         }
         guard animated else { camera.stop(); hide(); return }
         // Reverse, Dynamic Island style: the image softens and sinks away,
