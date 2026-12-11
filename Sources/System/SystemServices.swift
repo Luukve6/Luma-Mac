@@ -56,6 +56,7 @@ final class LockScreenManager {
     }
 
     private func update(_ locked: Bool) {
+        Log.core.debug("lock state: \(locked ? "locked" : "unlocked", privacy: .public) (was \(self.isLocked ? "locked" : "unlocked", privacy: .public))")
         guard locked != isLocked else { return }
         isLocked = locked
         onChange(locked)

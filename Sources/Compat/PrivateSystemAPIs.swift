@@ -58,49 +58,66 @@ enum DisplayBrightness {
     }
 }
 
+/// Lock screen: a window-server space above the lock screen's shield.
+/// The notch window is moved into it, so it stays visible while the Mac is
+/// locked (the same technique other notch apps use). This only decides
+/// where Luma's own window is drawn; it unlocks nothing and reads nothing
+/// from the lock screen.
+/// Risk: private SkyLight calls that a macOS update can change or remove.
+/// Fallback: without them (init returns nil) the notch simply isn't on the
+/// lock screen; the unlock animation still plays after unlocking.
 final class LockScreenSpace {
     private typealias MainConnection = @convention(c) () -> Int32
     private typealias SpaceCreate = @convention(c) (Int32, Int32, CFDictionary?) -> UInt64
     private typealias SpaceSetLevel = @convention(c) (Int32, UInt64, Int32) -> Int32
     private typealias SpacesOp = @convention(c) (Int32, CFArray) -> Int32
+    private typealias AddAndRemove = @convention(c) (Int32, UInt64, CFArray, Int32) -> Int32
     private typealias WindowsOp = @convention(c) (Int32, CFArray, CFArray) -> Int32
 
-    private static func sym<T>(_ name: String, _ type: T.Type) -> T? {
-        dlsym(UnsafeMutableRawPointer(bitPattern: -2), name).map { unsafeBitCast($0, to: type) }
+    private static func sym<T>(_ names: [String], _ type: T.Type) -> T? {
+        for name in names {
+            if let p = dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) { return unsafeBitCast(p, to: type) }
+        }
+        return nil
     }
+
+    /// The level the system uses for notifications over the lock screen.
+    private static let level: Int32 = 400
 
     private let connection: Int32
     private let space: UInt64
-    private let addWindows: WindowsOp
-    private let removeWindows: WindowsOp?
-    private var windows: Set<Int> = []
+    private let addAndRemove: AddAndRemove?
+    private let addWindows: WindowsOp?
 
     /// nil when the window server doesn't offer these calls.
     init?() {
-        guard let main = Self.sym("CGSMainConnectionID", MainConnection.self),
-              let create = Self.sym("CGSSpaceCreate", SpaceCreate.self),
-              let setLevel = Self.sym("CGSSpaceSetAbsoluteLevel", SpaceSetLevel.self),
-              let show = Self.sym("CGSShowSpaces", SpacesOp.self),
-              let add = Self.sym("CGSAddWindowsToSpaces", WindowsOp.self) else { return nil }
+        guard let main = Self.sym(["SLSMainConnectionID", "CGSMainConnectionID"], MainConnection.self),
+              let create = Self.sym(["SLSSpaceCreate", "CGSSpaceCreate"], SpaceCreate.self),
+              let setLevel = Self.sym(["SLSSpaceSetAbsoluteLevel", "CGSSpaceSetAbsoluteLevel"], SpaceSetLevel.self),
+              let show = Self.sym(["SLSShowSpaces", "CGSShowSpaces"], SpacesOp.self) else { return nil }
+        addAndRemove = Self.sym(["SLSSpaceAddWindowsAndRemoveFromSpaces"], AddAndRemove.self)
+        addWindows = Self.sym(["SLSAddWindowsToSpaces", "CGSAddWindowsToSpaces"], WindowsOp.self)
+        guard addAndRemove != nil || addWindows != nil else { return nil }
         connection = main()
-        space = create(connection, 0x1, nil)
+        space = create(connection, 1, nil)
         guard space != 0 else { return nil }
-        _ = setLevel(connection, space, Int32.max)
-        _ = show(connection, [NSNumber(value: space)] as CFArray)
-        addWindows = add
-        removeWindows = Self.sym("CGSRemoveWindowsFromSpaces", WindowsOp.self)
+        let levelResult = setLevel(connection, space, Self.level)
+        let showResult = show(connection, [NSNumber(value: space)] as CFArray)
+        Log.core.debug("lock space \(self.space) level=\(levelResult) show=\(showResult)")
     }
 
+    /// Moves the window into the space (out of the normal ones, so it is
+    /// drawn only there, above everything). Safe to call again.
     func add(_ window: NSWindow) {
         let number = window.windowNumber
-        guard number > 0, !windows.contains(number) else { return }
-        windows.insert(number)
-        _ = addWindows(connection, [NSNumber(value: number)] as CFArray, [NSNumber(value: space)] as CFArray)
-    }
-
-    func remove(_ window: NSWindow) {
-        let number = window.windowNumber
-        guard windows.remove(number) != nil else { return }
-        _ = removeWindows?(connection, [NSNumber(value: number)] as CFArray, [NSNumber(value: space)] as CFArray)
+        guard number > 0 else { return }
+        let windows = [NSNumber(value: number)] as CFArray
+        let result: Int32
+        if let addAndRemove {
+            result = addAndRemove(connection, space, windows, 7)
+        } else {
+            result = addWindows?(connection, windows, [NSNumber(value: space)] as CFArray) ?? -1
+        }
+        Log.core.debug("lock space add window \(number) result=\(result)")
     }
 }

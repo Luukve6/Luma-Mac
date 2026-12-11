@@ -115,6 +115,7 @@ final class NotchStateManager {
             removeMonitors()
             guard notch[.showOnLockScreen] else { return }
             ensureLockSpace()
+            if let panel { lockSpace?.add(panel) }
             state.locked = true
             model?.unlocked = false
             SoundManager.play(.lock)
@@ -286,8 +287,6 @@ final class NotchStateManager {
         panel?.contentView = nil
         panel = nil
         model = nil
-        lockSpace = nil
-        lockSpaceTried = false
         after(0.5, "screen") { [weak self] in
             self?.render(force: true)
         }
