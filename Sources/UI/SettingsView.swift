@@ -11,7 +11,7 @@ import SwiftUI
 import AppKit
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, dock, windows, switcher, permissions, about
+    case general, dock, windows, switcher, notchMirror, permissions, about
     var id: String { rawValue }
 
     var title: String {
@@ -20,6 +20,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .dock: "Dock"
         case .windows: "Windows"
         case .switcher: "Switcher"
+        case .notchMirror: "Notch Mirror"
         case .permissions: "Permissions"
         case .about: "About"
         }
@@ -31,6 +32,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .dock: "dock.rectangle"
         case .windows: "macwindow"
         case .switcher: "command"
+        case .notchMirror: "camera"
         case .permissions: "hand.raised"
         case .about: "info.circle"
         }
@@ -73,6 +75,7 @@ struct SettingsView: View {
                 case .dock: DockPane()
                 case .windows: WindowsPane()
                 case .switcher: SwitcherPane()
+                case .notchMirror: NotchMirrorPane()
                 case .permissions: PermissionsPane()
                 case .about: AboutPane(ui: navigation)
                 }
@@ -275,6 +278,118 @@ private struct SwitcherPane: View {
             }
         }
         .onAppear { permissions.refresh() }
+    }
+}
+
+// MARK: - Notch Mirror
+
+/// Records one shortcut: the next key pressed with ⌘, ⌥ or ⌃.
+final class ShortcutRecorder: ObservableObject {
+    @Published var isRecording = false
+    private var monitor: Any?
+
+    func start(onRecord: @escaping (Int, NSEvent.ModifierFlags, String) -> Void, onClear: @escaping () -> Void) {
+        stop()
+        isRecording = true
+        NotchMirrorController.shared.suspendHotKey()
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            let mods = event.modifierFlags.intersection([.command, .option, .control, .shift])
+            switch Int(event.keyCode) {
+            case 53: self?.stop()                                // Esc: cancel
+            case 51, 117: onClear(); self?.stop()               // ⌫ / ⌦: no shortcut
+            default:
+                guard !mods.intersection([.command, .option, .control]).isEmpty else { return nil }
+                let label = GlobalHotKey.label(keyCode: Int(event.keyCode), characters: event.charactersIgnoringModifiers, modifiers: mods)
+                onRecord(Int(event.keyCode), mods, label)
+                self?.stop()
+            }
+            return nil
+        }
+    }
+
+    func stop() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        if isRecording {
+            isRecording = false
+            NotchMirrorController.shared.apply()   // re-register the shortcut
+        }
+    }
+}
+
+private struct NotchMirrorPane: View {
+    @ObservedObject var settings = SettingsStore.shared
+    @StateObject private var recorder = ShortcutRecorder()
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Enable Notch Mirror", isOn: $settings.notchMirrorEnabled)
+                Toggle("Show camera icon in menu bar", isOn: $settings.notchMirrorShowIcon)
+                    .disabled(!settings.notchMirrorEnabled)
+                Toggle("Mirror the image", isOn: $settings.notchMirrorMirrored)
+                    .disabled(!settings.notchMirrorEnabled)
+            } footer: {
+                Explanation(text: "Click the camera icon in the menu bar: the notch grows into an island with a live mirror of your FaceTime camera. Close it by clicking the icon again, clicking anywhere else, or pressing Esc. The camera is on only while the mirror is open; nothing is recorded or stored.")
+            }
+
+            Section {
+                LabeledContent("Size") {
+                    HStack {
+                        Slider(value: $settings.notchMirrorSize, in: 0.75...1.5, step: 0.05)
+                        Text("\(Int((320 * settings.notchMirrorSize).rounded())) × \(Int((240 * settings.notchMirrorSize).rounded()))")
+                            .monospacedDigit().foregroundStyle(.secondary).frame(width: 80, alignment: .trailing)
+                    }
+                }
+                LabeledContent("Animation speed") {
+                    HStack {
+                        Slider(value: $settings.notchMirrorSpeed, in: 0.5...2.0, step: 0.1)
+                        Text(String(format: "%.1f×", settings.notchMirrorSpeed))
+                            .monospacedDigit().foregroundStyle(.secondary).frame(width: 80, alignment: .trailing)
+                    }
+                }
+                LabeledContent("Shortcut") {
+                    HStack {
+                        Button(recorder.isRecording ? "Press a shortcut…" : (settings.notchMirrorHotKeyLabel.isEmpty ? "Record Shortcut" : settings.notchMirrorHotKeyLabel)) {
+                            if recorder.isRecording { recorder.stop(); return }
+                            recorder.start { code, mods, label in
+                                settings.notchMirrorHotKeyModifiers = Int(mods.rawValue)
+                                settings.notchMirrorHotKeyLabel = label
+                                settings.notchMirrorHotKeyCode = code
+                            } onClear: {
+                                settings.notchMirrorHotKeyCode = -1
+                                settings.notchMirrorHotKeyLabel = ""
+                            }
+                        }
+                        if !settings.notchMirrorHotKeyLabel.isEmpty, !recorder.isRecording {
+                            Button("Clear") {
+                                settings.notchMirrorHotKeyCode = -1
+                                settings.notchMirrorHotKeyLabel = ""
+                            }
+                        }
+                    }
+                }
+            } footer: {
+                Explanation(text: "Shortcut: press a key together with ⌘, ⌥ or ⌃. Esc cancels, ⌫ removes the shortcut.")
+            }
+            .disabled(!settings.notchMirrorEnabled)
+
+            Section {
+                HStack {
+                    Button("Open Mirror") { NotchMirrorController.shared.open() }
+                        .disabled(!settings.notchMirrorEnabled)
+                    Spacer()
+                    Button("Camera Privacy Settings…") {
+                        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
+                }
+            } footer: {
+                Explanation(text: "Works alongside Alcove: Notch Mirror has no window and claims nothing while closed, and draws above Alcove only while it is open. Without a built-in display (lid closed), the island opens under the top edge of the main screen.")
+            }
+        }
+        .onDisappear { recorder.stop() }
     }
 }
 

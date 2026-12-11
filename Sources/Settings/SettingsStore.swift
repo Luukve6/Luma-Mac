@@ -37,6 +37,14 @@ final class SettingsStore: ObservableObject {
         case windowSwitcherShowPreviews
         case windowSwitcherIncludeMinimized
         case windowSwitcherIncludeAppsWithoutWindows
+        case notchMirrorEnabled
+        case notchMirrorShowIcon
+        case notchMirrorMirrored
+        case notchMirrorSize
+        case notchMirrorSpeed
+        case notchMirrorHotKeyCode
+        case notchMirrorHotKeyModifiers
+        case notchMirrorHotKeyLabel
         case hasCompletedFirstLaunch
     }
 
@@ -66,6 +74,18 @@ final class SettingsStore: ObservableObject {
     @Published var windowSwitcherIncludeMinimized: Bool { didSet { store(.windowSwitcherIncludeMinimized, windowSwitcherIncludeMinimized) } }
     @Published var windowSwitcherIncludeAppsWithoutWindows: Bool { didSet { store(.windowSwitcherIncludeAppsWithoutWindows, windowSwitcherIncludeAppsWithoutWindows) } }
 
+    @Published var notchMirrorEnabled: Bool { didSet { store(.notchMirrorEnabled, notchMirrorEnabled) } }
+    @Published var notchMirrorShowIcon: Bool { didSet { store(.notchMirrorShowIcon, notchMirrorShowIcon) } }
+    @Published var notchMirrorMirrored: Bool { didSet { store(.notchMirrorMirrored, notchMirrorMirrored) } }
+    /// Camera view scale: 1.0 = 320 × 240 pt.
+    @Published var notchMirrorSize: Double { didSet { store(.notchMirrorSize, notchMirrorSize) } }
+    /// Animation speed multiplier: 1.0 = default, 2.0 = twice as fast.
+    @Published var notchMirrorSpeed: Double { didSet { store(.notchMirrorSpeed, notchMirrorSpeed) } }
+    /// Global shortcut; key code -1 = none.
+    @Published var notchMirrorHotKeyCode: Int { didSet { store(.notchMirrorHotKeyCode, notchMirrorHotKeyCode) } }
+    @Published var notchMirrorHotKeyModifiers: Int { didSet { store(.notchMirrorHotKeyModifiers, notchMirrorHotKeyModifiers) } }
+    @Published var notchMirrorHotKeyLabel: String { didSet { store(.notchMirrorHotKeyLabel, notchMirrorHotKeyLabel) } }
+
     var hasCompletedFirstLaunch: Bool {
         get { defaults.bool(forKey: Key.hasCompletedFirstLaunch.rawValue) }
         set { defaults.set(newValue, forKey: Key.hasCompletedFirstLaunch.rawValue) }
@@ -88,6 +108,14 @@ final class SettingsStore: ObservableObject {
         Key.windowSwitcherShowPreviews.rawValue: true,
         Key.windowSwitcherIncludeMinimized.rawValue: true,
         Key.windowSwitcherIncludeAppsWithoutWindows.rawValue: true,
+        Key.notchMirrorEnabled.rawValue: true,
+        Key.notchMirrorShowIcon.rawValue: true,
+        Key.notchMirrorMirrored.rawValue: true,
+        Key.notchMirrorSize.rawValue: 1.0,
+        Key.notchMirrorSpeed.rawValue: 1.0,
+        Key.notchMirrorHotKeyCode.rawValue: -1,
+        Key.notchMirrorHotKeyModifiers.rawValue: 0,
+        Key.notchMirrorHotKeyLabel.rawValue: "",
     ]
 
     init(defaults: UserDefaults = .standard) {
@@ -109,6 +137,14 @@ final class SettingsStore: ObservableObject {
         windowSwitcherShowPreviews = defaults.bool(forKey: Key.windowSwitcherShowPreviews.rawValue)
         windowSwitcherIncludeMinimized = defaults.bool(forKey: Key.windowSwitcherIncludeMinimized.rawValue)
         windowSwitcherIncludeAppsWithoutWindows = defaults.bool(forKey: Key.windowSwitcherIncludeAppsWithoutWindows.rawValue)
+        notchMirrorEnabled = defaults.bool(forKey: Key.notchMirrorEnabled.rawValue)
+        notchMirrorShowIcon = defaults.bool(forKey: Key.notchMirrorShowIcon.rawValue)
+        notchMirrorMirrored = defaults.bool(forKey: Key.notchMirrorMirrored.rawValue)
+        notchMirrorSize = defaults.double(forKey: Key.notchMirrorSize.rawValue)
+        notchMirrorSpeed = defaults.double(forKey: Key.notchMirrorSpeed.rawValue)
+        notchMirrorHotKeyCode = defaults.integer(forKey: Key.notchMirrorHotKeyCode.rawValue)
+        notchMirrorHotKeyModifiers = defaults.integer(forKey: Key.notchMirrorHotKeyModifiers.rawValue)
+        notchMirrorHotKeyLabel = defaults.string(forKey: Key.notchMirrorHotKeyLabel.rawValue) ?? ""
     }
 
     private func store(_ key: Key, _ value: Any) {
@@ -140,6 +176,14 @@ final class SettingsStore: ObservableObject {
         windowSwitcherShowPreviews = defaults.bool(forKey: Key.windowSwitcherShowPreviews.rawValue)
         windowSwitcherIncludeMinimized = defaults.bool(forKey: Key.windowSwitcherIncludeMinimized.rawValue)
         windowSwitcherIncludeAppsWithoutWindows = defaults.bool(forKey: Key.windowSwitcherIncludeAppsWithoutWindows.rawValue)
+        notchMirrorEnabled = defaults.bool(forKey: Key.notchMirrorEnabled.rawValue)
+        notchMirrorShowIcon = defaults.bool(forKey: Key.notchMirrorShowIcon.rawValue)
+        notchMirrorMirrored = defaults.bool(forKey: Key.notchMirrorMirrored.rawValue)
+        notchMirrorSize = defaults.double(forKey: Key.notchMirrorSize.rawValue)
+        notchMirrorSpeed = defaults.double(forKey: Key.notchMirrorSpeed.rawValue)
+        notchMirrorHotKeyCode = defaults.integer(forKey: Key.notchMirrorHotKeyCode.rawValue)
+        notchMirrorHotKeyModifiers = defaults.integer(forKey: Key.notchMirrorHotKeyModifiers.rawValue)
+        notchMirrorHotKeyLabel = defaults.string(forKey: Key.notchMirrorHotKeyLabel.rawValue) ?? ""
         onChange = callback
         onChange?()
     }

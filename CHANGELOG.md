@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.0 — 2026-12-11
+
+### Added
+- **Notch Mirror**: a separate camera icon in the menu bar. Click it and the notch grows into a black island (wider first, then taller, on springs) with a live, mirrored view of the FaceTime camera. Click the icon again, click anywhere else or press Esc to close: the island collapses back into the notch and the camera stops.
+- Settings pane **Notch Mirror**: enable, show camera icon, mirror the image, size (75–150%), animation speed, optional global shortcut (recorded in the pane).
+- Camera access (`com.apple.security.device.camera`, `NSCameraUsageDescription`). The camera runs only while the mirror is open; frames go straight to the screen and are never recorded or stored.
+- Works next to Alcove: no window, no hover detection and nothing running while closed; while open the island is drawn one window level above Alcove's.
+- Independent of the tweaks: Notch Mirror is not stopped by *Pause all tweaks* or missing Accessibility, and does not affect them.
+- Without a built-in display (lid closed) the island opens under the top edge of the main screen.
+
 ## 1.4.0 — 2026-12-10
 
 ### Changed

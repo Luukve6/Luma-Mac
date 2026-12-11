@@ -55,8 +55,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settings.onChange = { [weak self] in
             reconcile?()
             self?.menuBar.update()
+            NotchMirrorController.shared.apply()
         }
         menuBar.update()
+        NotchMirrorController.shared.apply()   // independent of the tweaks
 
         let firstLaunch = !settings.hasCompletedFirstLaunch
         settings.hasCompletedFirstLaunch = true
@@ -84,5 +86,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         TweakManager.shared.stopAll()
+        NotchMirrorController.shared.close(animated: false)
     }
 }

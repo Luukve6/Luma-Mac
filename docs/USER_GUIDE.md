@@ -17,6 +17,7 @@
 | Windows | Windows-style maximize · Click again when maximized (full screen / restore / niets) · Animate resizing · Option-click | aan · full screen · aan · aan |
 | Switcher | Window switcher with previews · Shortcut (⌘⇥ / ⌥⇥) · Show window previews · Include minimized windows · Include apps without windows | uit · ⌘⇥ · aan · aan · aan |
 | Switcher | Restore minimized windows on ⌘⇥ · Only when no visible windows remain (niet actief als de vensterwisselaar ⌘⇥ vervangt) | aan · aan |
+| Notch Mirror | Enable Notch Mirror · Show camera icon in menu bar · Mirror the image · Size · Animation speed · Shortcut | aan · aan · aan · 320 × 240 · 1.0× · geen |
 | Permissions | Toegankelijkheid (verplicht) en Schermopname (optioneel, alleen voor voorvertoningen) | — |
 | About | Versie, Apple Silicon-status, licenties, lokale diagnostiek | — |
 
@@ -50,6 +51,14 @@ Alle instellingen worden direct opgeslagen (`~/Library/Preferences/nl.macshift.a
 - ⌥-klik op een normaal venster → direct volledig scherm.
 - Met de muis boven de groene knop blijven → het native tegelmenu verschijnt zoals altijd.
 - Vensters die niet van grootte kunnen veranderen houden hun normale gedrag.
+
+**Notch Mirror**
+- Klik op het camera-icoon in de menubalk → de notch groeit uit tot een zwart eiland met een live spiegelbeeld van de FaceTime-camera.
+- Sluiten: nogmaals op het icoon klikken, ergens anders klikken of Esc. Het eiland krimpt terug in de notch en de camera gaat uit (het groene lampje ook).
+- De eerste keer vraagt macOS toestemming voor de camera. Geweigerd? Zet hem aan via Notch Mirror → Camera Privacy Settings…
+- Optioneel een eigen sneltoets: Notch Mirror → Record Shortcut, druk een toets met ⌘, ⌥ of ⌃. ⌫ verwijdert de sneltoets.
+- Samen met Alcove: dicht heeft Notch Mirror geen venster en reageert het niet op de muis bij de notch. Open ligt het eiland boven dat van Alcove.
+- Klep dicht (alleen externe schermen) → het eiland opent onder de bovenrand van het hoofdscherm.
 
 ## Menubalkicoon verborgen?
 

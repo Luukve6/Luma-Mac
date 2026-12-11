@@ -144,5 +144,28 @@ expect(WSP.columns(count: 7, cellWidth: 262, availableWidth: 1300) == 4, "7 wind
 expect(WSP.columns(count: 10, cellWidth: 262, availableWidth: 1300) == 4, "10 windows: 4+4+2 (max 4 wide)")
 expect(WSP.columns(count: 5, cellWidth: 262, availableWidth: 100) == 1, "narrow screen: one column")
 
+// MARK: Notch Mirror layout
+
+// MacBook Air 13" (1470 × 956 pt): menu bar / notch band 33 pt.
+let airFrame = CGRect(x: 0, y: 0, width: 1470, height: 956)
+let airNotch = NotchLayout.physicalNotch(screenFrame: airFrame,
+    leftArea: CGRect(x: 0, y: 923, width: 640, height: 33), rightArea: CGRect(x: 830, y: 923, width: 640, height: 33), safeTop: 33)
+expect(airNotch == CGRect(x: 640, y: 923, width: 190, height: 33), "notch is the gap between the auxiliary areas")
+let offsetNotch = NotchLayout.physicalNotch(screenFrame: airFrame.offsetBy(dx: 1920, dy: 0),
+    leftArea: CGRect(x: 0, y: 923, width: 640, height: 33), rightArea: CGRect(x: 830, y: 923, width: 640, height: 33), safeTop: 33)
+expect(offsetNotch?.minX == 1920 + 640, "screen-relative auxiliary areas are moved to global coordinates")
+expect(NotchLayout.physicalNotch(screenFrame: airFrame, leftArea: .zero, rightArea: .zero, safeTop: 0) == nil, "no safe area → no notch")
+let nl = NotchLayout(notch: airNotch!, hasPhysicalNotch: true, screenTop: 956, scale: 1)
+expect(nl.cameraSize == CGSize(width: 320, height: 240), "camera view is 320 × 240 at scale 1")
+expect(nl.collapsedSize == CGSize(width: 190, height: 33), "collapsed island is exactly the notch")
+expect(nl.expandedSize == CGSize(width: 336, height: 33 + 2 + 240 + 8), "expanded island wraps the camera below the notch band")
+expect(nl.wideSize.height == 33 && nl.wideSize.width == 336, "first phase widens at notch height")
+expect(nl.panelFrame.maxY == 956, "panel top is flush with the screen's top edge")
+expect(abs(nl.panelFrame.midX - airNotch!.midX) <= 0.5, "panel is centered on the notch")
+let big = NotchLayout(notch: airNotch!, hasPhysicalNotch: true, screenTop: 956, scale: 1.5)
+expect(big.cameraSize == CGSize(width: 480, height: 360) && big.panelFrame.width > nl.panelFrame.width, "size setting scales the mirror")
+let vn = NotchLayout.virtualNotch(screenFrame: CGRect(x: 0, y: 0, width: 1920, height: 1080), menuBarHeight: 24)
+expect(vn == CGRect(x: 865, y: 1056, width: 190, height: 24), "no notch: virtual notch centered under the top edge")
+
 print("\(passes) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

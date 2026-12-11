@@ -19,9 +19,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.4.0</string>
+	<string>1.5.0</string>
 	<key>CFBundleVersion</key>
-	<string>5</string>
+	<string>6</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key>
@@ -30,6 +30,8 @@
 	<true/>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Notch Mirror shows your FaceTime camera as a mirror while you have it open. The image is never recorded, stored or sent anywhere.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 MacShift. MIT License. Includes code from WinDock © 2026 L2M Group Ltd. (MIT).</string>
 	<key>NSPrincipalClass</key>
