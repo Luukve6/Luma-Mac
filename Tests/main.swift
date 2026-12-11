@@ -176,6 +176,7 @@ expect(ig.size(.airpods) == ig.size(.music), "AirPods activity has the music act
 expect(ig.size(.musicExpanded).width >= IslandGeometry.expandedWidth && ig.size(.musicExpanded).height >= 160, "player is at least 380 x 160")
 expect(abs(ig.islandRect(.music).midX - 735) < 0.01 && ig.islandRect(.music).maxY == 956, "island is centered on the notch, flush with the top edge")
 expect(ig.maxFrame.contains(ig.islandRect(.musicExpanded)), "panel holds the open player")
+expect(ig.maxFrame.contains(ig.islandRect(.musicVolume)) && ig.size(.musicVolume).height == ig.size(.musicExpanded).height + IslandGeometry.volumeRowHeight, "volume row adds its height, panel holds it")
 expect(ig.tightFrame(.music).maxY == 956 && ig.tightFrame(.music).width >= ig.islandRect(.music).width, "tight panel wraps the activity")
 
 print("\(passes) passed, \(failures) failed")

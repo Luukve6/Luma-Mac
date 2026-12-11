@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.4 — 2026-12-11
+
+### Added
+- Notch Island volume: clicking the output button in the open player grows the island by a row with a volume bar across it (system output volume via Core Audio, grey fill at the current level, white while it changes — also with the volume keys). The output's icon sits left of the bar (AirPods when those play) and picks the output. The output button shows the device in use.
+- Cover flips in (Y axis) when the song changes; on pause it shrinks back and turns grey, then returns when playing again.
+
 ## 1.6.3 — 2026-12-11
 
 ### Fixed

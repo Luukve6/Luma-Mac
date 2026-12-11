@@ -11,7 +11,7 @@ import SwiftUI
 import CoreAudio
 
 enum IslandMode: Equatable {
-    case hidden, music, musicExpanded, unlock
+    case hidden, music, musicExpanded, musicVolume, unlock
     case airpods(AirPodsInfo)
 
     var shape: IslandShape {
@@ -19,10 +19,13 @@ enum IslandMode: Equatable {
         case .hidden: return .collapsed
         case .music: return .music
         case .musicExpanded: return .musicExpanded
+        case .musicVolume: return .musicVolume
         case .unlock: return .unlock
         case .airpods: return .airpods
         }
     }
+
+    var isPlayer: Bool { self == .musicExpanded || self == .musicVolume }
 }
 
 final class IslandModel: ObservableObject {
@@ -34,8 +37,13 @@ final class IslandModel: ObservableObject {
     @Published var contentOpacity: Double = 0
     @Published var unlocked = false
     @Published var bounce = 0
+    /// The cover on screen and its turn: a new cover flips in (Y axis).
+    @Published var artwork: NSImage?
+    @Published var artFlip: Double = 0
 
+    let audio = AudioVolume()
     var onTap: () -> Void = {}
+    var onOutput: () -> Void = {}
 
     init(geometry: IslandGeometry) {
         self.geometry = geometry
@@ -69,13 +77,12 @@ struct IslandView: View {
         .clipShape(outline)
         .contentShape(outline)
         // Alcove lifts the open player off the page with a soft shadow.
-        .shadow(color: .black.opacity(model.mode == .musicExpanded ? 0.55 : 0), radius: 14, y: 6)
+        .shadow(color: .black.opacity(model.mode.isPlayer ? 0.55 : 0), radius: 14, y: 6)
         .onTapGesture { model.onTap() }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     @ViewBuilder private var content: some View {
-        let h = model.geometry.h
         switch model.mode {
         case .hidden:
             Color.clear
@@ -83,14 +90,21 @@ struct IslandView: View {
             // Alcove: 20 pt cover 7 pt from the left, 16 × 10 pt waveform
             // 9.5 pt from the right, both centred vertically.
             HStack(spacing: 0) {
-                Artwork(image: spotify.artwork, corner: 5).frame(width: 20, height: 20)
+                Artwork(model: model, playing: spotify.isPlaying, corner: 5).frame(width: 20, height: 20)
                 Spacer()
                 WaveformBars(color: spotify.accent, playing: spotify.isPlaying).frame(width: 16, height: 10)
             }
             .padding(.leading, model.geometry.ear(.music) + 7)
             .padding(.trailing, model.geometry.ear(.music) + 9.5)
-        case .musicExpanded:
-            MusicPlayer(spotify: spotify, topInset: max(14, h - 14))
+        case .musicExpanded, .musicVolume:
+            // One branch for both, so opening the volume row keeps the player.
+            ZStack(alignment: .topLeading) {
+                MusicPlayer(model: model, spotify: spotify)
+                VolumeRow(audio: model.audio)
+                    .offset(y: IslandGeometry.expandedContentHeight - 4)
+                    .opacity(model.mode == .musicVolume ? 1 : 0)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         case .unlock:
             HStack {
                 Image(systemName: model.unlocked ? "lock.open.fill" : "lock.fill")
@@ -147,19 +161,70 @@ private struct BatteryRing: View {
     }
 }
 
+/// The cover: flips in when the song changes; on pause it shrinks back
+/// and loses its colour, like the system's own player.
 private struct Artwork: View {
-    let image: NSImage?
+    @ObservedObject var model: IslandModel
+    let playing: Bool
     let corner: CGFloat
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: corner, style: .continuous).fill(Color(white: 0.16))
-            if let image {
+            if let image = model.artwork {
                 Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
             } else {
                 Image(systemName: "music.note").foregroundStyle(.white.opacity(0.5))
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .rotation3DEffect(.degrees(model.artFlip), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
+        .saturation(playing ? 1 : 0)
+        .opacity(playing ? 1 : 0.6)
+        .scaleEffect(playing ? 1 : 0.84)
+        .animation(.spring(response: 0.45, dampingFraction: 0.78), value: playing)
+    }
+}
+
+/// Under the controls when the output button is clicked: the output's
+/// icon (AirPods when those play) and a bar across the player with the
+/// volume in grey — white while it changes.
+private struct VolumeRow: View {
+    @ObservedObject var audio: AudioVolume
+    private static let barX: CGFloat = 50, barWidth: CGFloat = 274
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Button { OutputMenu.shared.show() } label: {
+                Image(systemName: OutputMenu.symbol(for: audio.deviceName))
+                    .font(.system(size: 14, weight: .regular))
+                    .foregroundStyle(audio.highlighted ? Color.white : Color(white: 0.55))
+                    .frame(width: 30, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle())
+            .position(x: 30, y: 16)
+
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color(white: 0.15))
+                Capsule().fill(audio.highlighted ? Color.white : Color(white: 0.51))
+                    .frame(width: max(6, Self.barWidth * CGFloat(audio.level)))
+            }
+            .frame(width: Self.barWidth, height: audio.highlighted ? 8 : 6)
+            .animation(.easeOut(duration: 0.2), value: audio.highlighted)
+            .frame(height: 24)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { value in
+                    audio.beginDrag()
+                    audio.set(Float(value.location.x / Self.barWidth))
+                }
+                .onEnded { value in
+                    audio.set(Float(value.location.x / Self.barWidth))
+                    audio.endDrag()
+                })
+            .offset(x: Self.barX, y: 4)
+        }
+        .frame(width: IslandGeometry.expandedWidth, height: IslandGeometry.volumeRowHeight, alignment: .topLeading)
     }
 }
 
@@ -167,14 +232,14 @@ private struct Artwork: View {
 /// MacBook Air (345 × 175 pt, measured from screen captures). Fixed
 /// positions rather than stacks, so nothing pushes anything else around.
 private struct MusicPlayer: View {
+    @ObservedObject var model: IslandModel
     @ObservedObject var spotify: SpotifyBridge
-    let topInset: CGFloat
 
     private static let gray = Color(white: 0.51)
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Artwork(image: spotify.artwork, corner: 12)
+            Artwork(model: model, playing: spotify.isPlaying, corner: 12)
                 .frame(width: 56, height: 56)
                 .offset(x: 18, y: 18)
 
@@ -200,7 +265,7 @@ private struct MusicPlayer: View {
                 .position(x: 172.25, y: 135)
             ControlButton(symbol: "forward.fill", size: 17.5) { spotify.next() }
                 .position(x: 238.75, y: 135)
-            OutputButton()
+            OutputButton(audio: model.audio, open: model.mode == .musicVolume) { model.onOutput() }
                 .position(x: 302.75, y: 135)
         }
         .frame(width: IslandGeometry.expandedWidth, height: IslandGeometry.expandedContentHeight, alignment: .topLeading)
@@ -306,15 +371,16 @@ private struct PressStyle: ButtonStyle {
     }
 }
 
-/// Picks the Mac's audio output, like the system's own player.
+/// Opens the volume row; shows the output in use (AirPods when those play).
 private struct OutputButton: View {
+    @ObservedObject var audio: AudioVolume
+    let open: Bool
+    let action: () -> Void
     var body: some View {
-        Button {
-            OutputMenu.shared.show()
-        } label: {
-            Image(systemName: OutputMenu.symbol(for: OutputMenu.currentName))
+        Button(action: action) {
+            Image(systemName: OutputMenu.symbol(for: audio.deviceName.isEmpty ? OutputMenu.currentName : audio.deviceName))
                 .font(.system(size: 18, weight: .regular))
-                .foregroundStyle(Color(white: 0.48))
+                .foregroundStyle(open ? Color.white : Color(white: 0.48))
                 .frame(width: 44, height: 36)
                 .contentShape(Rectangle())
         }

@@ -33,6 +33,8 @@ final class IslandController {
 
     private var suspended = false
     private var expanded = false
+    private var volumeOpen = false
+    private var flipGeneration = 0
     private var activity: IslandMode?
     private var activityGeneration = 0
     private var pausedAt: Date?
@@ -87,6 +89,7 @@ final class IslandController {
         let trackID = spotify.track?.id
         if let trackID, let last = lastTrackID, trackID != last { trackChanged() }
         lastTrackID = trackID
+        artworkChanged()
         if spotify.isPlaying { pausedAt = nil }
         else if pausedAt == nil, spotify.track != nil {
             pausedAt = Date()
@@ -111,6 +114,33 @@ final class IslandController {
             withAnimation(.spring(response: 0.42, dampingFraction: 0.68)) { model.size = full }
             withAnimation(.easeOut(duration: 0.3).delay(0.08)) { model.contentOpacity = 1 }
         }
+    }
+
+    /// A new cover turns in like a card: the old one to its edge, the new
+    /// one from the other edge.
+    private func artworkChanged() {
+        guard let model else { return }
+        let new = spotify.artwork
+        guard new !== model.artwork else { return }
+        guard model.mode != .hidden, model.artwork != nil, new != nil else { model.artwork = new; return }
+        flipGeneration += 1
+        let generation = flipGeneration
+        withAnimation(.easeIn(duration: 0.16)) { model.artFlip = 90 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) { [weak self] in
+            guard let self, self.flipGeneration == generation else { return }
+            var t = Transaction(); t.disablesAnimations = true
+            withTransaction(t) {
+                model.artwork = self.spotify.artwork
+                model.artFlip = -90
+            }
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.82)) { model.artFlip = 0 }
+        }
+    }
+
+    private func toggleVolume() {
+        guard expanded else { return }
+        volumeOpen.toggle()
+        render()
     }
 
     private func showUnlock() {
@@ -167,7 +197,7 @@ final class IslandController {
         if suspended { return .hidden }
         if let activity { return activity }
         guard settings.islandMusic, spotify.track != nil else { return .hidden }
-        if expanded { return .musicExpanded }
+        if expanded { return volumeOpen ? .musicVolume : .musicExpanded }
         if spotify.isPlaying { return .music }
         if let pausedAt, Date().timeIntervalSince(pausedAt) < 5 { return .music }
         return .hidden
@@ -183,6 +213,8 @@ final class IslandController {
         if let model { model.geometry = geometry; return model }
         let model = IslandModel(geometry: geometry)
         model.onTap = { [weak self] in self?.tapped() }
+        model.onOutput = { [weak self] in self?.toggleVolume() }
+        model.artwork = spotify.artwork
         self.model = model
         return model
     }
@@ -211,6 +243,12 @@ final class IslandController {
             }
             panel.orderFrontRegardless()
             grow(model, to: target)
+        } else if model.mode.isPlayer && target.isPlayer {
+            // Volume row in or out: the player stays, only the height springs.
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.8)) {
+                model.mode = target
+                model.setShape(target.shape)
+            }
         } else {
             // Fade the old content, morph the shape, bring the new content in.
             withAnimation(.easeOut(duration: 0.12)) { model.contentOpacity = 0 }
@@ -221,7 +259,7 @@ final class IslandController {
                 self.grow(model, to: target)
             }
         }
-        if target == .musicExpanded { installMonitors() } else { removeMonitors() }
+        if target.isPlayer { installMonitors(); model.audio.start() } else { removeMonitors(); model.audio.stop() }
         // Once the spring has settled, shrink the window to the island so
         // the rest of the menu bar stays clickable.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in
@@ -232,7 +270,7 @@ final class IslandController {
 
     private func grow(_ model: IslandModel, to target: IslandMode) {
         let shape = target.shape
-        let big = shape == .musicExpanded
+        let big = target.isPlayer
         withAnimation(big ? .spring(response: 0.48, dampingFraction: 0.78) : .spring(response: 0.4, dampingFraction: 0.74)) {
             model.setShape(shape)
         }
@@ -241,6 +279,7 @@ final class IslandController {
 
     private func collapseAndHide() {
         removeMonitors()
+        model?.audio.stop()
         guard let model, let panel, panel.isVisible, model.mode != .hidden else { return }
         renderGeneration += 1
         let generation = renderGeneration
@@ -296,7 +335,7 @@ final class IslandController {
     /// only while the player is open).
     private func pointerMoved() {
         guard expanded, let model, !OutputMenu.isShowing else { return }
-        let inside = model.geometry.islandRect(.musicExpanded).insetBy(dx: -4, dy: -4).contains(NSEvent.mouseLocation)
+        let inside = model.geometry.islandRect(model.mode.shape).insetBy(dx: -4, dy: -4).contains(NSEvent.mouseLocation)
         if inside { leaveGeneration += 1; leavePending = false; return }
         guard !leavePending else { return }
         leavePending = true
@@ -322,6 +361,7 @@ final class IslandController {
     private func collapsePlayer() {
         guard expanded else { return }
         expanded = false
+        volumeOpen = false
         render()
     }
 
@@ -340,7 +380,7 @@ final class IslandController {
         // Clicks in MacShift's own windows, including the island's margin.
         if let m = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] event in
             guard let self, let model = self.model else { return event }
-            if !model.geometry.islandRect(.musicExpanded).contains(NSEvent.mouseLocation),
+            if !model.geometry.islandRect(model.mode.shape).contains(NSEvent.mouseLocation),
                event.window is IslandPanel || event.window?.className.contains("Menu") == false {
                 self.collapsePlayer()
             }

@@ -7,7 +7,7 @@
 
 import CoreGraphics
 
-enum IslandShape: Equatable { case collapsed, music, musicExpanded, airpods, unlock }
+enum IslandShape: Equatable { case collapsed, music, musicExpanded, musicVolume, airpods, unlock }
 
 struct IslandGeometry: Equatable {
     /// The notch (or virtual notch) in global AppKit coordinates.
@@ -18,6 +18,8 @@ struct IslandGeometry: Equatable {
     /// Open player, measured from Alcove on a 13" MacBook Air (pt).
     static let expandedWidth: CGFloat = 345
     static let expandedContentHeight: CGFloat = 175
+    /// Extra height for the volume row under the controls.
+    static let volumeRowHeight: CGFloat = 32
 
     var h: CGFloat { notch.height }
 
@@ -31,13 +33,16 @@ struct IslandGeometry: Equatable {
         case .musicExpanded:
             return CGSize(width: max(Self.expandedWidth, notch.width + 120),
                           height: max(Self.expandedContentHeight, h + 143))
+        case .musicVolume:
+            let s = size(.musicExpanded)
+            return CGSize(width: s.width, height: s.height + Self.volumeRowHeight)
         }
     }
 
     func radius(_ shape: IslandShape) -> CGFloat {
         switch shape {
         case .collapsed: return min(10, h / 3)
-        case .musicExpanded: return 36
+        case .musicExpanded, .musicVolume: return 36
         case .music, .airpods, .unlock: return 12
         }
     }
@@ -45,7 +50,7 @@ struct IslandGeometry: Equatable {
     func ear(_ shape: IslandShape) -> CGFloat {
         switch shape {
         case .collapsed: return 4
-        case .musicExpanded: return 16
+        case .musicExpanded, .musicVolume: return 16
         case .music, .airpods, .unlock: return 6
         }
     }
@@ -58,7 +63,7 @@ struct IslandGeometry: Equatable {
     }
 
     /// Panel big enough for every state plus spring overshoot.
-    var maxFrame: CGRect { frame(around: .musicExpanded, margin: Self.margin) }
+    var maxFrame: CGRect { frame(around: .musicVolume, margin: Self.margin) }
 
     /// Panel tightly around one state (so clicks next to it go elsewhere).
     func tightFrame(_ shape: IslandShape) -> CGRect { frame(around: shape, margin: 0) }
