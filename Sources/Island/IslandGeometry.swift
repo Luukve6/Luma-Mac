@@ -24,9 +24,10 @@ struct IslandGeometry: Equatable {
     func size(_ shape: IslandShape) -> CGSize {
         switch shape {
         case .collapsed: return notch.size
-        case .music: return CGSize(width: notch.width + 2 * (h + 6), height: h)
-        case .airpods: return CGSize(width: notch.width + 2 * (h + 34), height: h)
-        case .unlock: return CGSize(width: notch.width + 2 * (h + 2), height: h)
+        // Measured from Alcove: 253 × 33 pt around a 179 × 32 notch.
+        case .music: return CGSize(width: notch.width + 74, height: h + 1)
+        case .airpods: return CGSize(width: notch.width + 74, height: h + 1)   // as Alcove: same as music
+        case .unlock: return CGSize(width: notch.width + 74, height: h + 1)
         case .musicExpanded:
             return CGSize(width: max(Self.expandedWidth, notch.width + 120),
                           height: max(Self.expandedContentHeight, h + 143))
@@ -37,7 +38,7 @@ struct IslandGeometry: Equatable {
         switch shape {
         case .collapsed: return min(10, h / 3)
         case .musicExpanded: return 36
-        default: return min(14, h / 2)
+        case .music, .airpods, .unlock: return 12
         }
     }
 
@@ -45,7 +46,7 @@ struct IslandGeometry: Equatable {
         switch shape {
         case .collapsed: return 4
         case .musicExpanded: return 16
-        default: return 8
+        case .music, .airpods, .unlock: return 6
         }
     }
 

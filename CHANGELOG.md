@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.6.2 — 2026-12-11
+
+### Changed
+- Notch Island states measured from Alcove on a 13" MacBook Air:
+  - Spotify activity 253 × 33 pt (notch + 74 wide, 1 pt taller), 12 pt corners, 6 pt fillets; 20 pt cover 7 pt from the left, 16 × 10 pt waveform 9.5 pt from the right.
+  - AirPods: same size; AirPods icon (~13.5 pt) turning in 3D on the left, a 17 pt battery ring (3 pt, #77DB89, red at 20% or less) on the right, no percentage.
+  - Unlock lock uses the same size.
+- New song while the activity shows: the island pulls in with its content blurred, then springs back (as Alcove does).
+- Soft shadow under the open player.
+
+### Notes
+- Alcove's lock animation runs on the lock screen itself, which no app can record or draw on without private APIs; MacShift's lock opens right after unlocking instead.
+
 ## 1.6.1 — 2026-12-11
 
 ### Changed

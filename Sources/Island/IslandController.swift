@@ -81,7 +81,12 @@ final class IslandController {
 
     // MARK: Sources
 
+    private var lastTrackID: String?
+
     private func spotifyChanged() {
+        let trackID = spotify.track?.id
+        if let trackID, let last = lastTrackID, trackID != last { trackChanged() }
+        lastTrackID = trackID
         if spotify.isPlaying { pausedAt = nil }
         else if pausedAt == nil, spotify.track != nil {
             pausedAt = Date()
@@ -90,6 +95,22 @@ final class IslandController {
         }
         if spotify.track == nil { expanded = false }
         render()
+    }
+
+    /// New song while the activity shows: like Alcove, the island pulls in
+    /// (~33 pt a side) with its content blurred, then springs back.
+    private func trackChanged() {
+        guard let model, model.mode == .music, activity == nil else { return }
+        let full = model.geometry.size(.music)
+        withAnimation(.easeOut(duration: 0.18)) {
+            model.size = CGSize(width: full.width - 66, height: full.height)
+            model.contentOpacity = 0.15
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) { [weak self] in
+            guard let self, self.model?.mode == .music else { return }
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.68)) { model.size = full }
+            withAnimation(.easeOut(duration: 0.3).delay(0.08)) { model.contentOpacity = 1 }
+        }
     }
 
     private func showUnlock() {

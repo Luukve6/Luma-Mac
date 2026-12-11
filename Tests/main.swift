@@ -171,8 +171,8 @@ expect(vn == CGRect(x: 865, y: 1056, width: 190, height: 24), "no notch: virtual
 
 let ig = IslandGeometry(notch: CGRect(x: 645.5, y: 924, width: 179, height: 32), screenTop: 956)
 expect(ig.size(.collapsed) == CGSize(width: 179, height: 32), "collapsed island is the notch")
-expect(ig.size(.music).height == 32 && ig.size(.music).width > 179, "music activity widens around the notch at notch height")
-expect(ig.size(.airpods).width > ig.size(.music).width, "AirPods activity is wider than the music activity")
+expect(ig.size(.music) == CGSize(width: 253, height: 33), "music activity is Alcove's 253 × 33 around a 179 × 32 notch")
+expect(ig.size(.airpods) == ig.size(.music), "AirPods activity has the music activity's size (as Alcove)")
 expect(ig.size(.musicExpanded).width >= IslandGeometry.expandedWidth && ig.size(.musicExpanded).height >= 160, "player is at least 380 x 160")
 expect(abs(ig.islandRect(.music).midX - 735) < 0.01 && ig.islandRect(.music).maxY == 956, "island is centered on the notch, flush with the top edge")
 expect(ig.maxFrame.contains(ig.islandRect(.musicExpanded)), "panel holds the open player")

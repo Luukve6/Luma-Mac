@@ -68,60 +68,82 @@ struct IslandView: View {
         .frame(width: model.size.width + 2 * model.ear, height: model.size.height, alignment: .top)
         .clipShape(outline)
         .contentShape(outline)
+        // Alcove lifts the open player off the page with a soft shadow.
+        .shadow(color: .black.opacity(model.mode == .musicExpanded ? 0.55 : 0), radius: 14, y: 6)
         .onTapGesture { model.onTap() }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     @ViewBuilder private var content: some View {
         let h = model.geometry.h
-        let inset = model.geometry.ear(model.mode.shape) + 9
         switch model.mode {
         case .hidden:
             Color.clear
         case .music:
+            // Alcove: 20 pt cover 7 pt from the left, 16 × 10 pt waveform
+            // 9.5 pt from the right, both centred vertically.
             HStack(spacing: 0) {
-                Artwork(image: spotify.artwork, corner: 5).frame(width: h - 12, height: h - 12)
+                Artwork(image: spotify.artwork, corner: 5).frame(width: 20, height: 20)
                 Spacer()
-                WaveformBars(color: spotify.accent, playing: spotify.isPlaying).frame(width: 18, height: 14)
+                WaveformBars(color: spotify.accent, playing: spotify.isPlaying).frame(width: 16, height: 10)
             }
-            .padding(.horizontal, inset)
+            .padding(.leading, model.geometry.ear(.music) + 7)
+            .padding(.trailing, model.geometry.ear(.music) + 9.5)
         case .musicExpanded:
             MusicPlayer(spotify: spotify, topInset: max(14, h - 14))
         case .unlock:
             HStack {
                 Image(systemName: model.unlocked ? "lock.open.fill" : "lock.fill")
                     .contentTransition(.symbolEffect(.replace))
-                    .font(.system(size: h * 0.46, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
+                    .frame(width: 22, height: 20)
                 Spacer()
             }
-            .padding(.horizontal, inset)
+            .padding(.leading, model.geometry.ear(.unlock) + 11)
         case .airpods(let info):
+            // Alcove: spinning AirPods ~13.5 pt tall 11 pt from the left; a
+            // 17 pt battery ring (3 pt, #77DB89) 8.5 pt from the right.
             HStack(spacing: 0) {
-                Image(systemName: info.symbol)
-                    .font(.system(size: h * 0.5, weight: .regular))
-                    .foregroundStyle(.white)
-                    .symbolEffect(.bounce, value: model.bounce)
+                SpinningSymbol(name: info.symbol)
                 Spacer()
-                if let battery = info.battery {
-                    let color: Color = battery <= 20 ? .red : .green
-                    HStack(spacing: 6) {
-                        Text("\(battery)%").font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(color)
-                        ZStack {
-                            Circle().stroke(color.opacity(0.25), lineWidth: 2.5)
-                            Circle().trim(from: 0, to: CGFloat(battery) / 100)
-                                .stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                                .rotationEffect(.degrees(-90))
-                        }
-                        .frame(width: 15, height: 15)
-                    }
-                    .transition(.opacity.combined(with: .scale(scale: 0.8)))
-                } else {
-                    Text("Connected").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
-                }
+                BatteryRing(level: info.battery)
             }
-            .padding(.horizontal, inset)
+            .padding(.leading, model.geometry.ear(.airpods) + 11)
+            .padding(.trailing, model.geometry.ear(.airpods) + 8.5)
         }
+    }
+}
+
+private struct SpinningSymbol: View {
+    let name: String
+    var body: some View {
+        // Driven by the clock, so it stops costing anything when it goes.
+        TimelineView(.animation) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            Image(systemName: name)
+                .font(.system(size: 15, weight: .regular))
+                .foregroundStyle(.white)
+                .rotation3DEffect(.degrees(sin(t * 2.1) * 55), axis: (x: 0, y: 1, z: 0), perspective: 0.4)
+        }
+        .frame(width: 22, height: 20)
+    }
+}
+
+private struct BatteryRing: View {
+    let level: Int?
+    var body: some View {
+        let fraction = CGFloat(level ?? 0) / 100
+        let color = (level ?? 100) <= 20 ? Color(red: 1, green: 0.27, blue: 0.23) : Color(red: 0x77 / 255, green: 0xDB / 255, blue: 0x89 / 255)
+        ZStack {
+            Circle().stroke(color.opacity(0.22), lineWidth: 3)
+            Circle().trim(from: 0, to: fraction)
+                .stroke(color, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.easeOut(duration: 0.6), value: fraction)
+        }
+        .frame(width: 14, height: 14)   // 17 pt outside the stroke
+        .frame(width: 17, height: 17)
     }
 }
 
