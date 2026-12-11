@@ -101,7 +101,6 @@ struct IslandView: View {
             ZStack(alignment: .topLeading) {
                 MusicPlayer(model: model, spotify: spotify)
                 VolumeRow(audio: model.audio)
-                    .offset(y: IslandGeometry.expandedContentHeight - 4)
                     .opacity(model.mode == .musicVolume ? 1 : 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -185,14 +184,18 @@ private struct Artwork: View {
     }
 }
 
-/// Under the controls when the output button is clicked: a bar as long
-/// as the progress bar with the volume in grey — white while it changes.
+/// Under the controls when the output button is clicked, as Alcove draws
+/// it (player coordinates, pt): speaker 38/176, bar x 56–286 6 pt tall
+/// centred at 176, loud speaker 304/176; the speakers step the volume.
+/// Grey fill at the current level, white while it changes.
 private struct VolumeRow: View {
     @ObservedObject var audio: AudioVolume
-    private static let barX: CGFloat = 53, barWidth: CGFloat = 234
+    private static let barX: CGFloat = 56, barWidth: CGFloat = 230, y: CGFloat = 176
+    private static let iconGray = Color(white: 0.36)
 
     var body: some View {
         ZStack(alignment: .topLeading) {
+            speaker("speaker.fill", x: 38) { audio.set(audio.level - 1 / 16) }
             ZStack(alignment: .leading) {
                 Capsule().fill(Color(white: 0.15))
                 Capsule().fill(audio.highlighted ? Color.white : Color(white: 0.51))
@@ -211,9 +214,23 @@ private struct VolumeRow: View {
                     audio.set(Float(value.location.x / Self.barWidth))
                     audio.endDrag()
                 })
-            .offset(x: Self.barX, y: 4)
+            .offset(x: Self.barX, y: Self.y - 12)
+            speaker("speaker.wave.2.fill", x: 304) { audio.set(audio.level + 1 / 16) }
         }
-        .frame(width: IslandGeometry.expandedWidth, height: IslandGeometry.volumeRowHeight, alignment: .topLeading)
+        .frame(width: IslandGeometry.expandedWidth,
+               height: IslandGeometry.expandedContentHeight + IslandGeometry.volumeRowHeight, alignment: .topLeading)
+    }
+
+    private func speaker(_ symbol: String, x: CGFloat, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .regular))
+                .foregroundStyle(audio.highlighted ? Color.white.opacity(0.8) : Self.iconGray)
+                .frame(width: 24, height: 22)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .position(x: x, y: Self.y)
     }
 }
 
@@ -245,8 +262,15 @@ private struct MusicPlayer: View {
 
             ProgressRow(spotify: spotify)
 
-            ControlButton(symbol: "shuffle", size: 17.5, color: spotify.shuffling ? .white : Color(white: 0.24)) { spotify.toggleShuffle() }
+            // Alcove keeps the icon grey and marks shuffle with a dot under it.
+            ControlButton(symbol: "shuffle", size: 17.5, color: Color(white: 0.24)) { spotify.toggleShuffle() }
                 .position(x: 41.5, y: 135)
+            Circle().fill(Color(white: 0.24))
+                .frame(width: 3, height: 3)
+                .position(x: 40, y: 144.5)
+                .opacity(spotify.shuffling ? 1 : 0)
+                .animation(.easeOut(duration: 0.2), value: spotify.shuffling)
+                .allowsHitTesting(false)
             ControlButton(symbol: "backward.fill", size: 17.5) { spotify.previous() }
                 .position(x: 106.75, y: 135)
             ControlButton(symbol: spotify.isPlaying ? "pause.fill" : "play.fill", size: 27.5) { spotify.playPause() }
@@ -255,7 +279,7 @@ private struct MusicPlayer: View {
             ControlButton(symbol: "forward.fill", size: 17.5) { spotify.next() }
                 .position(x: 238.75, y: 135)
             OutputButton(audio: model.audio, open: model.mode == .musicVolume) { model.onOutput() }
-                .position(x: 302.75, y: 135)
+                .position(x: 303, y: 135)
         }
         .frame(width: IslandGeometry.expandedWidth, height: IslandGeometry.expandedContentHeight, alignment: .topLeading)
     }
@@ -369,8 +393,12 @@ private struct OutputButton: View {
         Button(action: action) {
             Image(systemName: OutputMenu.symbol(for: audio.deviceName.isEmpty ? OutputMenu.currentName : audio.deviceName))
                 .font(.system(size: 18, weight: .regular))
-                .foregroundStyle(open ? Color.white : Color(white: 0.48))
-                .frame(width: 44, height: 36)
+                .foregroundStyle(Color(white: open ? 0.5 : 0.48))
+                .frame(width: 48, height: 46)
+                // Alcove: a 48 × 46 pt dark tile behind it while the volume shows.
+                .background(RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .fill(Color(white: 0.098)).opacity(open ? 1 : 0))
+                .animation(.easeOut(duration: 0.2), value: open)
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())

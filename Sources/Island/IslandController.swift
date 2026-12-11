@@ -222,7 +222,7 @@ final class IslandController {
     private func render() {
         let target = desiredMode
         if target == .hidden {
-            collapseAndHide()
+            if settings.islandAlwaysNotch { showIdleNotch() } else { collapseAndHide() }
             return
         }
         guard let model = ensureModel() else { return }
@@ -277,9 +277,34 @@ final class IslandController {
         withAnimation(.easeOut(duration: 0.28).delay(big ? 0.14 : 0.1)) { model.contentOpacity = 1 }
     }
 
-    private func collapseAndHide() {
+    /// Nothing to show but the notch itself: a black notch stays (drawn
+    /// over the real one, or as a virtual one on screens without).
+    private func showIdleNotch() {
         removeMonitors()
         model?.audio.stop()
+        guard let model = ensureModel() else { return }
+        let panel = self.panel ?? IslandPanel(model: model, spotify: spotify)
+        self.panel = panel
+        if panel.isVisible && model.mode != .hidden {
+            collapseAndHide(keepNotch: true)
+            return
+        }
+        guard !panel.isVisible else { return }
+        renderGeneration += 1
+        var t = Transaction(); t.disablesAnimations = true
+        withTransaction(t) {
+            model.mode = .hidden
+            model.setShape(.collapsed)
+            model.contentOpacity = 0
+        }
+        panel.setFrame(model.geometry.tightFrame(.collapsed), display: false)
+        panel.orderFrontRegardless()
+    }
+
+    private func collapseAndHide(keepNotch: Bool = false) {
+        removeMonitors()
+        model?.audio.stop()
+        if !keepNotch, model?.mode == .hidden { panel?.orderOut(nil); return }   // idle notch switched off
         guard let model, let panel, panel.isVisible, model.mode != .hidden else { return }
         renderGeneration += 1
         let generation = renderGeneration
@@ -289,7 +314,8 @@ final class IslandController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
             guard let self, self.renderGeneration == generation else { return }
             model.mode = .hidden
-            self.panel?.orderOut(nil)
+            if keepNotch { self.panel?.setFrame(model.geometry.tightFrame(.collapsed), display: false) }
+            else { self.panel?.orderOut(nil) }
         }
     }
 
@@ -320,9 +346,9 @@ final class IslandController {
         let generation = hoverGeneration
         guard let model else { return }
         if inside {
-            guard model.mode == .music else { return }
+            guard canOpenPlayer(from: model.mode) else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
-                guard let self, self.hoverGeneration == generation, self.model?.mode == .music else { return }
+                guard let self, self.hoverGeneration == generation, let mode = self.model?.mode, self.canOpenPlayer(from: mode) else { return }
                 self.expanded = true
                 self.render()
             }
@@ -355,7 +381,12 @@ final class IslandController {
 
     private func tapped() {
         guard let model else { return }
-        if model.mode == .music { expanded = true; render() }
+        if canOpenPlayer(from: model.mode) { expanded = true; render() }
+    }
+
+    /// From the activity, or from the idle notch while a song is paused.
+    private func canOpenPlayer(from mode: IslandMode) -> Bool {
+        mode == .music || (mode == .hidden && settings.islandMusic && spotify.track != nil && activity == nil && !suspended)
     }
 
     private func collapsePlayer() {

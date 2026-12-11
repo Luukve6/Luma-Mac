@@ -404,6 +404,11 @@ private struct IslandPane: View {
     var body: some View {
         Form {
             Section {
+                Toggle("Always show the notch", isOn: $settings.islandAlwaysNotch)
+            } footer: {
+                Explanation(text: "Keeps a black notch at the top of the screen, also on Macs and displays without a real notch, so the island always has a place to grow from. Point at it while Spotify is paused to open the player.")
+            }
+            Section {
                 Toggle("Spotify in the notch", isOn: $settings.islandMusic)
                 Toggle("Album art", isOn: $settings.islandArtwork)
                     .disabled(!settings.islandMusic)

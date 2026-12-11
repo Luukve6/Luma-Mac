@@ -41,6 +41,7 @@ final class SettingsStore: ObservableObject {
         case islandAirPods
         case islandUnlock
         case islandArtwork
+        case islandAlwaysNotch
         case notchMirrorEnabled
         case notchMirrorShowIcon
         case notchMirrorMirrored
@@ -82,6 +83,7 @@ final class SettingsStore: ObservableObject {
     @Published var islandAirPods: Bool { didSet { store(.islandAirPods, islandAirPods) } }
     @Published var islandUnlock: Bool { didSet { store(.islandUnlock, islandUnlock) } }
     @Published var islandArtwork: Bool { didSet { store(.islandArtwork, islandArtwork) } }
+    @Published var islandAlwaysNotch: Bool { didSet { store(.islandAlwaysNotch, islandAlwaysNotch) } }
     @Published var notchMirrorEnabled: Bool { didSet { store(.notchMirrorEnabled, notchMirrorEnabled) } }
     @Published var notchMirrorShowIcon: Bool { didSet { store(.notchMirrorShowIcon, notchMirrorShowIcon) } }
     @Published var notchMirrorMirrored: Bool { didSet { store(.notchMirrorMirrored, notchMirrorMirrored) } }
@@ -120,6 +122,7 @@ final class SettingsStore: ObservableObject {
         Key.islandAirPods.rawValue: true,
         Key.islandUnlock.rawValue: true,
         Key.islandArtwork.rawValue: true,
+        Key.islandAlwaysNotch.rawValue: true,
         Key.notchMirrorEnabled.rawValue: true,
         Key.notchMirrorShowIcon.rawValue: true,
         Key.notchMirrorMirrored.rawValue: true,
@@ -153,6 +156,7 @@ final class SettingsStore: ObservableObject {
         islandAirPods = defaults.bool(forKey: Key.islandAirPods.rawValue)
         islandUnlock = defaults.bool(forKey: Key.islandUnlock.rawValue)
         islandArtwork = defaults.bool(forKey: Key.islandArtwork.rawValue)
+        islandAlwaysNotch = defaults.bool(forKey: Key.islandAlwaysNotch.rawValue)
         notchMirrorEnabled = defaults.bool(forKey: Key.notchMirrorEnabled.rawValue)
         notchMirrorShowIcon = defaults.bool(forKey: Key.notchMirrorShowIcon.rawValue)
         notchMirrorMirrored = defaults.bool(forKey: Key.notchMirrorMirrored.rawValue)
@@ -196,6 +200,7 @@ final class SettingsStore: ObservableObject {
         islandAirPods = defaults.bool(forKey: Key.islandAirPods.rawValue)
         islandUnlock = defaults.bool(forKey: Key.islandUnlock.rawValue)
         islandArtwork = defaults.bool(forKey: Key.islandArtwork.rawValue)
+        islandAlwaysNotch = defaults.bool(forKey: Key.islandAlwaysNotch.rawValue)
         notchMirrorEnabled = defaults.bool(forKey: Key.notchMirrorEnabled.rawValue)
         notchMirrorShowIcon = defaults.bool(forKey: Key.notchMirrorShowIcon.rawValue)
         notchMirrorMirrored = defaults.bool(forKey: Key.notchMirrorMirrored.rawValue)

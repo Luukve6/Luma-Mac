@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.6 — 2026-12-11
+
+### Added
+- "Always show the notch" (Notch Island, on by default): a black notch stays at the top of the screen when there is nothing to show — over the real notch, or as a virtual one on Macs and displays without (for example a closed MacBook on external screens). Pointing at it while a song is paused opens the player.
+
+### Changed
+- Volume row as Alcove draws it: small speaker left, bar x 56–286 centred 176 pt down, loud speaker right (both step the volume by 1/16); the output button gets a 48 × 46 pt dark tile while the row shows.
+- Shuffle as Alcove: grey icon with a dot under it while shuffle is on.
+
 ## 1.6.5 — 2026-12-11
 
 ### Changed

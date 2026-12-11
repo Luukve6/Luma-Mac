@@ -63,6 +63,7 @@ Alle instellingen worden direct opgeslagen (`~/Library/Preferences/nl.macshift.a
 - Klep dicht (alleen externe schermen) → het eiland opent onder de bovenrand van het hoofdscherm.
 
 **Notch Island**
+- Er blijft altijd een zwarte notch bovenin staan, ook op Macs en schermen zonder echte notch (uit te zetten met "Always show the notch"). Muis erop terwijl een nummer gepauzeerd is → de speler.
 - Spotify speelt → hoes links en golfbalkjes rechts naast de notch. Muis erop (of klikken) → de volledige speler (voortgang, shuffle, vorige, play/pauze, volgende, audio-uitgang). Klik op het apparaat-icoon → het eiland wordt hoger met een volumebalk zo lang als de voortgangsbalk (wit tijdens het veranderen). Shuffle werkt via Spotify's eigen menu en heeft Toegankelijkheid nodig. Nieuw nummer → de hoes draait om; pauze → de hoes krimpt en wordt grijs. Muis eraf of ergens anders klikken → weer klein.
 - Gepauzeerd → na 5 seconden verdwijnt het eiland.
 - AirPods verbinden → het eiland springt uit met je AirPods en het batterijniveau.
