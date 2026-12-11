@@ -165,30 +165,20 @@ struct IslandView: View {
         case .selfie:
             SelfieContent(model: model, camera: camera)
         case .locked, .unlocking:
-            HStack {
+            WingRow(geometry: g, shape: .compact) {
                 Image(systemName: model.unlocked ? "lock.open.fill" : "lock.fill")
                     .contentTransition(.symbolEffect(.replace))
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 22, height: 20)
-                Spacer()
-            }
-            .padding(.leading, g.ear(.compact) + 11)
-            .frame(height: g.size(.compact).height)
+            } right: { EmptyView() }
         case .airpods(let info):
-            HStack(spacing: 0) {
+            WingRow(geometry: g, shape: .compact) {
                 TurningAirPods(symbol: info.symbol)
-                Spacer()
+            } right: {
                 BatteryRing(level: info.battery)
             }
-            .padding(.leading, g.ear(.compact) + 11)
-            .padding(.trailing, g.ear(.compact) + 8.5)
-            .frame(height: g.size(.compact).height)
         case .battery(let notice, let level):
-            BatteryStatus(notice: notice, level: level)
-                .padding(.leading, g.ear(.status) + 14)
-                .padding(.trailing, g.ear(.status) + 12)
-                .frame(height: g.size(.status).height)
+            BatteryStatus(notice: notice, level: level, geometry: g)
         case .hud(let kind):
             HUDContent(kind: kind, geometry: g)
         case .toast(let toast):
@@ -364,15 +354,12 @@ private struct MusicCompact: View {
         let icon = g.metrics.iconSize
         switch g.compactStyle {
         case .full:
-            HStack(spacing: 0) {
+            WingRow(geometry: g, shape: .music) {
                 Artwork(model: model, playing: media.isPlaying, appIcon: media.appIcon, corner: 5)
                     .frame(width: icon, height: icon)
-                Spacer()
+            } right: {
                 WaveformBars(color: media.accent, playing: media.isPlaying).frame(width: 16, height: 10)
             }
-            .padding(.leading, g.ear(.music) + (g.musicWing - icon) / 2 - 1.5)
-            .padding(.trailing, g.ear(.music) + (g.musicWing - 16) / 2 - 1)
-            .frame(height: g.size(.music).height)
         case .waveOnly:
             HStack(spacing: 0) {
                 Circle().fill(Color(nsColor: media.accent)).frame(width: 5, height: 5)
@@ -755,6 +742,33 @@ private struct SpinningSymbol: View {
     }
 }
 
+/// Left and right content of a compact activity, each kept inside the
+/// black wing beside the notch (never under the physical notch): `outer`
+/// from the island's edge, 4 pt clear of the notch.
+struct WingRow<Left: View, Right: View>: View {
+    let geometry: IslandGeometry
+    let shape: IslandShape
+    var leftAlignment: Alignment = .center
+    var rightAlignment: Alignment = .center
+    var outer: CGFloat = 6
+    @ViewBuilder let left: () -> Left
+    @ViewBuilder let right: () -> Right
+
+    var body: some View {
+        let size = geometry.size(shape)
+        let wing = (size.width - geometry.notch.width) / 2
+        let slot = max(0, wing - outer - 4)
+        HStack(spacing: 0) {
+            left().frame(width: slot, height: size.height, alignment: leftAlignment)
+                .padding(.leading, outer)
+            Spacer(minLength: 0)
+            right().frame(width: slot, height: size.height, alignment: rightAlignment)
+                .padding(.trailing, outer)
+        }
+        .frame(width: size.width, height: size.height)
+    }
+}
+
 /// The colours iOS uses for battery levels (dark appearance).
 enum AppleColors {
     static let green = Color(red: 48 / 255, green: 209 / 255, blue: 88 / 255)     // #30D158
@@ -806,11 +820,11 @@ private struct TurningAirPods: View {
                     Image(nsImage: buds.left).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
                     Image(nsImage: buds.right).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
                 }
-                .frame(height: 21)
+                .frame(height: 19)
                 .rotation3DEffect(.degrees(NotchAnimation.reduceMotion ? 0 : (t * 150).truncatingRemainder(dividingBy: 360)),
                                   axis: (x: 0, y: 1, z: 0), perspective: 0.5)
             }
-            .frame(width: 30, height: 24)
+            .frame(height: 24)
         } else {
             SpinningSymbol(name: symbol)
         }
@@ -824,6 +838,7 @@ private struct TurningAirPods: View {
 private struct BatteryStatus: View {
     let notice: BatteryNotice
     let level: Int
+    let geometry: IslandGeometry
     @StateObject private var appear = AppearFlag()
 
     private var title: String {
@@ -846,18 +861,19 @@ private struct BatteryStatus: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
+        WingRow(geometry: geometry, shape: .status, leftAlignment: .leading, rightAlignment: .trailing, outer: 8) {
             Text(title)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(titleColor)
                 .lineLimit(1)
-                .fixedSize()
-            Spacer(minLength: 8)
-            Text("\(level)%")
-                .font(.system(size: 13, weight: .semibold).monospacedDigit())
-                .foregroundStyle(accent)
-                .padding(.trailing, 5)
-            BatteryGlyph(level: level, color: accent, filled: appear.on)
+                .minimumScaleFactor(0.7)
+        } right: {
+            HStack(spacing: 5) {
+                Text("\(level)%")
+                    .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(accent)
+                BatteryGlyph(level: level, color: accent, filled: appear.on)
+            }
         }
         .onAppear { appear.start(.easeOut(duration: 0.8).delay(0.12)) }
     }
