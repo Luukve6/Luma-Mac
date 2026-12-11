@@ -8,6 +8,7 @@
 //
 
 import AppKit
+import Combine
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     static let showSettingsNotification = Notification.Name("nl.macshift.app.showSettings")
@@ -15,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settingsWindow = SettingsWindowController()
     private let menuBar = MenuBarController()
     private var launchedAsLoginItem = false
+    private var notchSettingsWatch: AnyCancellable?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         if let event = NSAppleEventManager.shared().currentAppleEvent,
@@ -55,12 +57,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settings.onChange = { [weak self] in
             reconcile?()
             self?.menuBar.update()
-            NotchMirrorController.shared.apply()
-            IslandController.shared.apply()
+            SelfieController.shared.apply()
+            NotchStateManager.shared.apply()
         }
         menuBar.update()
-        NotchMirrorController.shared.apply()   // independent of the tweaks
-        IslandController.shared.apply()
+        // Notch settings apply live (sizes, speeds, HUDs), batched per run loop.
+        notchSettingsWatch = NotchSettings.shared.objectWillChange
+            .debounce(for: .milliseconds(30), scheduler: RunLoop.main)
+            .sink { NotchStateManager.shared.apply() }
+        SelfieController.shared.apply()   // independent of the tweaks
+        NotchStateManager.shared.apply()
 
         let firstLaunch = !settings.hasCompletedFirstLaunch
         settings.hasCompletedFirstLaunch = true
@@ -88,6 +94,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         TweakManager.shared.stopAll()
-        NotchMirrorController.shared.close(animated: false)
+        SelfieController.shared.close(animated: false)
     }
 }

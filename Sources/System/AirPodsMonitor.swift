@@ -11,14 +11,6 @@
 import AppKit
 import IOBluetooth
 
-struct AirPodsInfo: Equatable {
-    var name: String
-    var symbol: String
-    /// Lowest of the buds (or the single level for AirPods Max / Beats).
-    var battery: Int?
-    var caseBattery: Int?
-}
-
 final class AirPodsMonitor: NSObject {
     var onConnect: (AirPodsInfo) -> Void = { _ in }
     var onBattery: (AirPodsInfo) -> Void = { _ in }

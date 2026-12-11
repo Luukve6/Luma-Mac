@@ -167,17 +167,50 @@ expect(big.cameraSize == CGSize(width: 480, height: 360) && big.panelFrame.width
 let vn = NotchLayout.virtualNotch(screenFrame: CGRect(x: 0, y: 0, width: 1920, height: 1080), menuBarHeight: 24)
 expect(vn == CGRect(x: 865, y: 1056, width: 190, height: 24), "no notch: virtual notch centered under the top edge")
 
-// MARK: Notch Island geometry
+// MARK: Notch geometry
 
-let ig = IslandGeometry(notch: CGRect(x: 645.5, y: 924, width: 179, height: 32), screenTop: 956)
+var ig = IslandGeometry(notch: CGRect(x: 645.5, y: 924, width: 179, height: 32), screenTop: 956)
 expect(ig.size(.collapsed) == CGSize(width: 179, height: 32), "collapsed island is the notch")
 expect(ig.size(.music) == CGSize(width: 253, height: 33), "music activity is Alcove's 253 × 33 around a 179 × 32 notch")
-expect(ig.size(.airpods) == ig.size(.music), "AirPods activity has the music activity's size (as Alcove)")
-expect(ig.size(.musicExpanded).width >= IslandGeometry.expandedWidth && ig.size(.musicExpanded).height >= 160, "player is at least 380 x 160")
+expect(ig.size(.compact) == ig.size(.music), "lock / AirPods / charging have the music activity's size (as Alcove)")
+expect(ig.size(.musicExpanded) == CGSize(width: 345, height: 175), "player is Alcove's 345 × 175 by default")
 expect(abs(ig.islandRect(.music).midX - 735) < 0.01 && ig.islandRect(.music).maxY == 956, "island is centered on the notch, flush with the top edge")
-expect(ig.maxFrame.contains(ig.islandRect(.musicExpanded)), "panel holds the open player")
-expect(ig.maxFrame.contains(ig.islandRect(.musicVolume)) && ig.size(.musicVolume).height == ig.size(.musicExpanded).height + IslandGeometry.volumeRowHeight, "volume row adds its height, panel holds it")
+expect(ig.maxFrame.contains(ig.islandRect(.musicVolume)) && ig.maxFrame.contains(ig.islandRect(.selfie)), "panel can hold every state")
+expect(ig.size(.musicVolume).height == ig.size(.musicExpanded).height + NotchMetrics.volumeRowHeight, "volume row adds its height")
 expect(ig.tightFrame(.music).maxY == 956 && ig.tightFrame(.music).width >= ig.islandRect(.music).width, "tight panel wraps the activity")
+expect(abs(ig.frame(around: [.music, .selfie]).midX - 735) < 0.001, "transition frame stays centred on the notch (no sub-point shift)")
+expect(ig.compactStyle == .full, "unmeasured menu bar: full activity")
+ig.availableWing = 20
+expect(ig.compactStyle == .waveOnly && ig.size(.music).width == 179 + 40, "little room: narrower activity, waveform only")
+ig.availableWing = 4
+expect(ig.compactStyle == .under && NotchActivity.music.shape(ig.compactStyle) == .musicUnder, "no room: strip under the menu bar")
+ig.metrics.expandedWidth = 400
+expect(ig.size(.musicExpanded).width == 400, "player width follows the setting")
+
+// MARK: Activity priorities
+
+var st = ActivityState()
+expect(st.resolved == .idle, "nothing going on: idle")
+st.hasMedia = true
+expect(st.resolved == .music, "music playing: compact")
+st.playerOpen = true; st.volumeRow = true
+expect(st.resolved == .musicExpanded(volumeRow: true), "player open with volume row")
+st.hud = .volume
+expect(st.resolved == .hud(.volume), "volume HUD over the player")
+st.hud = nil
+expect(st.resolved == .musicExpanded(volumeRow: true), "HUD gone: back to the player, not to idle")
+st.selfieOpen = true
+expect(st.resolved == .selfie, "selfie over music")
+st.transient = .charging(level: 80)
+expect(st.resolved == .selfie, "charging doesn't interrupt the selfie")
+st.locked = true
+expect(st.resolved == .locked, "lock wins over everything")
+st.locked = false; st.selfieOpen = false; st.unlocking = true
+expect(st.resolved == .unlocking, "unlock animation after unlocking")
+st.unlocking = false
+expect(st.resolved == .charging(level: 80), "then the pending activity")
+st.transient = nil
+expect(st.resolved == .musicExpanded(volumeRow: true), "then music again")
 
 print("\(passes) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

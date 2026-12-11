@@ -1,29 +1,26 @@
 //
-//  NotchMirrorController.swift
-//  MacShift
+//  SelfieController.swift
+//  Luma
 //
-//  Notch Mirror: a camera mirror that grows out of the notch, opened by hand
-//  from its own menu bar icon (or a shortcut). Independent of the tweaks:
-//  its own status item, its own window, its own settings; it does not go
-//  through TweakManager, so "Pause all tweaks" and Accessibility don't stop
-//  it, and a problem here can't affect the tweaks.
-//
-//  It never claims the notch: no hover detection, no window at all while
-//  closed, nothing running. Opening creates the camera session and the
-//  island; closing collapses the island back into the notch, removes the
-//  window from screen and releases the camera.
+//  Selfie: a camera mirror that grows out of the notch, opened from its own
+//  menu bar icon (or a shortcut). It is one of the notch's activities, so
+//  it morphs straight from and to whatever the notch shows. The camera runs
+//  only while the selfie is open (started off the main thread, so the
+//  animation never waits for it) and stops completely on close or lock.
+//  Without a usable camera nothing opens; a short notch message says why.
 //
 
 import AppKit
+import AVFoundation
+import Combine
 import SwiftUI
 
-final class NotchMirrorController: NSObject {
-    static let shared = NotchMirrorController()
+final class SelfieController: NSObject {
+    static let shared = SelfieController()
 
     private let settings = SettingsStore.shared
-    private let camera = CameraMirror()
-    private var model: NotchMirrorModel?
-    private var panel: NotchMirrorPanel?
+    private var camera: CameraMirror { NotchStateManager.shared.camera }
+    private var cameraWatch: AnyObject?
     private var statusItem: NSStatusItem?
     private var monitors: [Any] = []
     private var observers: [NSObjectProtocol] = []
@@ -33,8 +30,7 @@ final class NotchMirrorController: NSObject {
     private(set) var isOpen = false
     private var keyTap: CFMachPort?
     private var keyTapSource: CFRunLoopSource?
-    /// Invalidates a pending hide when the mirror reopens during closing.
-    private var hideGeneration = 0
+    private var stopGeneration = 0
 
     // MARK: Settings
 
@@ -55,7 +51,6 @@ final class NotchMirrorController: NSObject {
             }
         }
         if !settings.notchMirrorEnabled { close(animated: false) }
-        model?.mirrored = settings.notchMirrorMirrored
     }
 
     /// Temporarily releases the shortcut (while recording a new one).
@@ -70,7 +65,7 @@ final class NotchMirrorController: NSObject {
             button.target = self
             button.action = #selector(statusClicked)
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-            button.toolTip = "Notch Mirror"
+            button.toolTip = "Selfie"
         }
         statusItem = item
         refreshIcon()
@@ -82,7 +77,7 @@ final class NotchMirrorController: NSObject {
     }
 
     private func refreshIcon() {
-        let image = NSImage(systemSymbolName: isOpen ? "camera.fill" : "camera", accessibilityDescription: "Notch Mirror")
+        let image = NSImage(systemSymbolName: isOpen ? "camera.fill" : "camera", accessibilityDescription: "Selfie")
         image?.isTemplate = true
         statusItem?.button?.image = image
     }
@@ -97,108 +92,71 @@ final class NotchMirrorController: NSObject {
 
     /// Whether the pointer is on the camera icon. Menu bar items may be
     /// drawn by another process, so a press on the icon can arrive as a
-    /// click outside MacShift. Such a press is left to the icon's own
-    /// action (toggle), which follows on mouse-up.
+    /// click outside Luma. Such a press is left to the icon's own action
+    /// (toggle), which follows on mouse-up.
     private var pointerOnIcon: Bool {
         guard let frame = statusItem?.button?.window?.frame else { return false }
         return frame.insetBy(dx: -2, dy: -2).contains(NSEvent.mouseLocation)
     }
 
-    private var timeScale: Double { 1 / min(2.5, max(0.4, settings.notchMirrorSpeed)) }
+    private let manager = NotchStateManager.shared
 
     func open() {
-        guard settings.notchMirrorEnabled, !isOpen,
-              let layout = NotchScreen.layout(scale: CGFloat(min(1.6, max(0.6, settings.notchMirrorSize)))) else { return }
+        guard settings.notchMirrorEnabled, !isOpen, !LockScreenManager.shared.isLocked else { return }
+        // Checked every time: external webcams come and go.
+        guard CameraMirror.preferredDevice() != nil else {
+            manager.showToast(NotchToast(symbol: "camera.slash", text: "No camera available"))
+            return
+        }
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .denied, .restricted:
+            manager.showToast(NotchToast(symbol: "video.slash", text: "Camera access denied"))
+            return
+        default: break
+        }
         isOpen = true
         refreshIcon()
-        IslandController.shared.setSuspended(true)   // the mirror takes the notch
-        Log.core.debug("notch mirror open: notch=\(String(describing: layout.notch), privacy: .public) physical=\(layout.hasPhysicalNotch) panel=\(String(describing: layout.panelFrame), privacy: .public)")
-
-        let model = self.model ?? NotchMirrorModel(layout: layout)
-        model.layout = layout
-        model.collapse()
-        model.mirrored = settings.notchMirrorMirrored
-        model.isActive = true
-        hideGeneration += 1
-        model.onBackgroundClick = { [weak self] in self?.close(animated: true, reason: "background") }
-        self.model = model
-        let panel = self.panel ?? NotchMirrorPanel(model: model, camera: camera)
-        self.panel = panel
-        panel.setFrame(layout.panelFrame, display: false)
-        panel.orderFrontRegardless()
-
+        stopGeneration += 1
         camera.stop()    // a session from a close still fading out
         camera.start()
+        watchCamera()
+        manager.setSelfie(true)
         installMonitors()
+    }
 
-        // Dynamic Island motion: wider first, then taller, on springs, with
-        // the camera fading in as the island reaches its size.
-        let k = timeScale
-        DispatchQueue.main.async {
-            withAnimation(.spring(response: 0.32 * k, dampingFraction: 0.72)) {
-                model.size = layout.wideSize
-                model.ear = NotchLayout.earExpanded
-                model.bottomRadius = min(layout.expandedBottomRadius, layout.notch.height / 2)
+    /// Camera failures after opening close the selfie with a message.
+    private func watchCamera() {
+        cameraWatch = camera.$state.dropFirst().sink { [weak self] state in
+            guard let self, self.isOpen else { return }
+            switch state {
+            case .denied:
+                self.close(animated: true, reason: "denied")
+                self.manager.showToast(NotchToast(symbol: "video.slash", text: "Camera access denied"))
+            case .unavailable:
+                self.close(animated: true, reason: "unavailable")
+                self.manager.showToast(NotchToast(symbol: "camera.slash", text: "Camera unavailable"))
+            default: break
             }
-            withAnimation(.spring(response: 0.42 * k, dampingFraction: 0.76).delay(0.1 * k)) {
-                model.size = layout.expandedSize
-                model.bottomRadius = layout.expandedBottomRadius
-            }
-            withAnimation(.easeOut(duration: 0.24 * k).delay(0.22 * k)) {
-                model.contentOpacity = 1
-            }
-        }
+        } as AnyObject
     }
 
     func close(animated: Bool, reason: String = "") {
         guard isOpen else { return }
-        Log.core.debug("notch mirror close: \(reason, privacy: .public)")
+        Log.core.debug("selfie close: \(reason, privacy: .public)")
         isOpen = false
         refreshIcon()
         removeMonitors()
-        guard let model, let panel else { camera.stop(); IslandController.shared.setSuspended(false); return }
-        hideGeneration += 1
-        let generation = hideGeneration
-        let hide = { [weak self] in
-            guard let self, !self.isOpen, self.hideGeneration == generation else { return }
-            model.isActive = false
-            model.collapse()
-            panel.orderOut(nil)
-            // Release the window, its views and the camera stack's buffers:
-            // a closed mirror should leave nothing behind.
-            panel.contentView = nil
-            self.panel = nil
-            self.model = nil
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { _ = malloc_zone_pressure_relief(nil, 0) }
-            IslandController.shared.setSuspended(false)
-        }
-        guard animated else { camera.stop(); hide(); return }
-        // Reverse, Dynamic Island style: the image softens and sinks away,
-        // the island draws up into a pill, then the pill narrows back into
-        // the notch. Critically damped springs ("smooth") that overlap, so
-        // the shape never stops between the two phases.
-        let layout = model.layout
-        let k = timeScale
-        withAnimation(.easeOut(duration: 0.22 * k)) { model.contentOpacity = 0 }
-        withAnimation(.smooth(duration: 0.5 * k).delay(0.04 * k)) {
-            model.size = layout.wideSize
-            model.bottomRadius = min(layout.expandedBottomRadius, layout.notch.height / 2)
-        }
-        withAnimation(.smooth(duration: 0.55 * k).delay(0.2 * k)) {
-            model.size = layout.collapsedSize
-            model.ear = NotchLayout.earCollapsed
-            model.bottomRadius = layout.collapsedBottomRadius
-        }
-        // The camera stops once the image has faded (no black frame while
-        // it is still visible); the window goes once the island is back in
-        // the notch. Fixed times, not animation completions: completions
-        // can be skipped when an animation is interrupted, and neither the
-        // camera nor a hidden panel may linger.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22 * k) { [weak self] in
-            guard let self, !self.isOpen else { return }
+        cameraWatch = nil
+        manager.setSelfie(false)
+        // The camera stops once the image has faded out (no black frame
+        // while it is still visible) — at once when not animated.
+        stopGeneration += 1
+        let generation = stopGeneration
+        guard animated else { camera.stop(); return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            guard let self, !self.isOpen, self.stopGeneration == generation else { return }
             self.camera.stop()
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.85 * k, execute: hide)
     }
 
     // MARK: Closing triggers (installed only while open)
@@ -211,16 +169,16 @@ final class NotchMirrorController: NSObject {
             self.close(animated: true, reason: "global click")
         }) { monitors.append(m) }
         // Esc closes, Space takes a photo. A key tap (Accessibility) takes
-        // these two keys away from the front app while the mirror is open;
-        // without Accessibility, a passive monitor still closes on Esc.
+        // only these two keys, without modifiers, away from the front app
+        // while the selfie is open; every other key passes untouched.
         if !installKeyTap(), let m = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
             if event.keyCode == 53 { self?.close(animated: true, reason: "global esc") }
         }) { monitors.append(m) }
-        // Clicks in MacShift's own windows (Settings) close it too — except
-        // on the mirror itself and on its menu bar icon, which toggles.
+        // Clicks in Luma's own windows (Settings) close it too — except on
+        // the notch itself and on the menu bar icon, which toggles.
         if let m = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] event in
             guard let self else { return event }
-            if event.window !== self.panel && event.window !== self.statusItem?.button?.window {
+            if event.window !== self.manager.panelWindow && event.window !== self.statusItem?.button?.window {
                 self.close(animated: true, reason: "local click")
             }
             return event
@@ -228,7 +186,7 @@ final class NotchMirrorController: NSObject {
         if let m = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
             guard let self, self.isOpen else { return event }
             let plain = event.modifierFlags.intersection([.command, .option, .control]).isEmpty
-            if event.keyCode == 53 { self.close(animated: true, reason: "esc"); return nil }
+            if event.keyCode == 53 && plain { self.close(animated: true, reason: "esc"); return nil }
             if event.keyCode == 49 && plain && !event.isARepeat { self.takePhoto(); return nil }
             return event
         }) { monitors.append(m) }
@@ -249,7 +207,7 @@ final class NotchMirrorController: NSObject {
         guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
                                           eventsOfInterest: mask, callback: { _, type, event, refcon in
             guard let refcon else { return Unmanaged.passUnretained(event) }
-            let me = Unmanaged<NotchMirrorController>.fromOpaque(refcon).takeUnretainedValue()
+            let me = Unmanaged<SelfieController>.fromOpaque(refcon).takeUnretainedValue()
             if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
                 if let tap = me.keyTap { CGEvent.tapEnable(tap: tap, enable: true) }
                 return Unmanaged.passUnretained(event)
@@ -281,18 +239,32 @@ final class NotchMirrorController: NSObject {
     // MARK: Photo
 
     /// Saves the current camera image to ~/Pictures and shows a short
-    /// confirmation in the island.
+    /// confirmation in the selfie.
     func takePhoto() {
-        Log.core.debug("notch mirror photo requested, camera=\(String(describing: self.camera.state), privacy: .public)")
-        guard isOpen, camera.state == .running, let model else { return }
-        camera.capturePhoto(mirrored: settings.notchMirrorMirrored) { [weak model] url in
-            guard let model else { return }
+        guard isOpen, camera.state == .running, let model = manager.model else { return }
+        let feedback = NotchSettings.shared[.photoFeedback]
+        camera.capturePhoto(mirrored: NotchSettings.shared[.mirroredPreview]) { [weak self] url in
             if url != nil {
-                withAnimation(.easeOut(duration: 0.05)) { model.flash = 1 }
-                withAnimation(.easeOut(duration: 0.45).delay(0.05)) { model.flash = 0 }
+                SoundManager.play(.photo)
+                if feedback {
+                    withAnimation(.easeOut(duration: 0.05)) { model.flash = 1 }
+                    withAnimation(.easeOut(duration: 0.45).delay(0.05)) { model.flash = 0 }
+                }
             }
-            model.showToast(url == nil ? "Could not save photo" : "Photo saved to Pictures")
-            if let url { Log.core.debug("notch mirror photo: \(url.lastPathComponent, privacy: .public)") }
+            self?.showSelfieToast(url == nil ? NotchToast(symbol: "exclamationmark.triangle.fill", text: "Unable to capture photo")
+                                             : NotchToast(symbol: "checkmark.circle.fill", text: "Photo saved to Pictures"))
+        }
+    }
+
+    private var toastGeneration = 0
+    private func showSelfieToast(_ toast: NotchToast) {
+        guard let model = manager.model else { return }
+        toastGeneration += 1
+        let generation = toastGeneration
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { model.selfieToast = toast }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+            guard self?.toastGeneration == generation else { return }
+            withAnimation(.easeIn(duration: 0.25)) { model.selfieToast = nil }
         }
     }
 

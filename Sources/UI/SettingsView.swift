@@ -11,7 +11,7 @@ import SwiftUI
 import AppKit
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, dock, windows, switcher, notchMirror, island, permissions, about
+    case general, island, notchMirror, dock, windows, switcher, permissions, about
     var id: String { rawValue }
 
     var title: String {
@@ -20,8 +20,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .dock: "Dock"
         case .windows: "Windows"
         case .switcher: "Switcher"
-        case .notchMirror: "Notch Mirror"
-        case .island: "Notch Island"
+        case .notchMirror: "Selfie"
+        case .island: "Notch"
         case .permissions: "Permissions"
         case .about: "About"
         }
@@ -78,7 +78,7 @@ struct SettingsView: View {
                 case .windows: WindowsPane()
                 case .switcher: SwitcherPane()
                 case .notchMirror: NotchMirrorPane()
-                case .island: IslandPane()
+                case .island: IslandPane(ui: navigation)
                 case .permissions: PermissionsPane()
                 case .about: AboutPane(ui: navigation)
                 }
@@ -284,7 +284,7 @@ private struct SwitcherPane: View {
     }
 }
 
-// MARK: - Notch Mirror
+// MARK: - Selfie
 
 /// Records one shortcut: the next key pressed with ⌘, ⌥ or ⌃.
 final class ShortcutRecorder: ObservableObject {
@@ -294,7 +294,7 @@ final class ShortcutRecorder: ObservableObject {
     func start(onRecord: @escaping (Int, NSEvent.ModifierFlags, String) -> Void, onClear: @escaping () -> Void) {
         stop()
         isRecording = true
-        NotchMirrorController.shared.suspendHotKey()
+        SelfieController.shared.suspendHotKey()
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let mods = event.modifierFlags.intersection([.command, .option, .control, .shift])
             switch Int(event.keyCode) {
@@ -315,42 +315,29 @@ final class ShortcutRecorder: ObservableObject {
         monitor = nil
         if isRecording {
             isRecording = false
-            NotchMirrorController.shared.apply()   // re-register the shortcut
+            SelfieController.shared.apply()   // re-register the shortcut
         }
     }
 }
 
 private struct NotchMirrorPane: View {
     @ObservedObject var settings = SettingsStore.shared
+    @ObservedObject var notch = NotchSettings.shared
     @StateObject private var recorder = ShortcutRecorder()
 
     var body: some View {
         Form {
             Section {
-                Toggle("Enable Notch Mirror", isOn: $settings.notchMirrorEnabled)
+                Toggle("Enable Selfie", isOn: $settings.notchMirrorEnabled)
                 Toggle("Show camera icon in menu bar", isOn: $settings.notchMirrorShowIcon)
                     .disabled(!settings.notchMirrorEnabled)
-                Toggle("Mirror the image", isOn: $settings.notchMirrorMirrored)
+                Toggle("Mirror the image", isOn: notch.binding(.mirroredPreview))
                     .disabled(!settings.notchMirrorEnabled)
             } footer: {
-                Explanation(text: "Click the camera icon in the menu bar: the notch grows into an island with a live mirror of your FaceTime camera. Press Space to take a photo (saved to your Pictures folder). Close it by clicking the icon again, clicking anywhere else, or pressing Esc. The camera is on only while the mirror is open; nothing is recorded or stored.")
+                Explanation(text: "Click the camera icon in the menu bar: the notch grows into a live mirror of your camera, straight from whatever it shows. Press Space to take a photo (saved to your Pictures folder). Close it by clicking the icon again, clicking anywhere else, or pressing Esc. The camera is on only while the selfie is open and stops when you lock the Mac; nothing is recorded. Sizes are under Notch.")
             }
 
             Section {
-                LabeledContent("Size") {
-                    HStack {
-                        Slider(value: $settings.notchMirrorSize, in: 0.75...1.5, step: 0.05)
-                        Text("\(Int((320 * settings.notchMirrorSize).rounded())) × \(Int((240 * settings.notchMirrorSize).rounded()))")
-                            .monospacedDigit().foregroundStyle(.secondary).frame(width: 80, alignment: .trailing)
-                    }
-                }
-                LabeledContent("Animation speed") {
-                    HStack {
-                        Slider(value: $settings.notchMirrorSpeed, in: 0.5...2.0, step: 0.1)
-                        Text(String(format: "%.1f×", settings.notchMirrorSpeed))
-                            .monospacedDigit().foregroundStyle(.secondary).frame(width: 80, alignment: .trailing)
-                    }
-                }
                 LabeledContent("Shortcut") {
                     HStack {
                         Button(recorder.isRecording ? "Press a shortcut…" : (settings.notchMirrorHotKeyLabel.isEmpty ? "Record Shortcut" : settings.notchMirrorHotKeyLabel)) {
@@ -379,7 +366,7 @@ private struct NotchMirrorPane: View {
 
             Section {
                 HStack {
-                    Button("Open Mirror") { NotchMirrorController.shared.open() }
+                    Button("Open Selfie") { SelfieController.shared.open() }
                         .disabled(!settings.notchMirrorEnabled)
                     Spacer()
                     Button("Camera Privacy Settings…") {
@@ -388,41 +375,140 @@ private struct NotchMirrorPane: View {
                         }
                     }
                 }
-            } footer: {
-                Explanation(text: "Works alongside Alcove: Notch Mirror has no window and claims nothing while closed. While open it uses the highest window level, but Alcove can still draw over it when Alcove shows something itself. Without a built-in display (lid closed), the island opens under the top edge of the main screen.")
             }
         }
         .onDisappear { recorder.stop() }
     }
 }
 
-// MARK: - Notch Island
+// MARK: - Notch
+
+extension NotchSettings {
+    func binding(_ key: Key) -> Binding<Double> {
+        Binding(get: { self[key] }, set: { self[key] = $0 })
+    }
+    func binding(_ toggle: Toggle) -> Binding<Bool> {
+        Binding(get: { self[toggle] }, set: { self[toggle] = $0 })
+    }
+}
+
+private struct SettingSlider: View {
+    @ObservedObject var notch = NotchSettings.shared
+    let key: NotchSettings.Key
+    let title: String
+    var unit = "pt"
+
+    var body: some View {
+        let range = key.range
+        LabeledContent(title) {
+            HStack {
+                Slider(value: notch.binding(key), in: range.min...range.max, step: range.step)
+                Text(label(notch[key]))
+                    .monospacedDigit().foregroundStyle(.secondary).frame(width: 62, alignment: .trailing)
+            }
+        }
+    }
+
+    private func label(_ v: Double) -> String {
+        switch unit {
+        case "×": String(format: "%.2f×", v)
+        case "s": String(format: "%.2f s", v)
+        case "%": "\(Int((v * 100).rounded())) %"
+        default: v == v.rounded() ? "\(Int(v)) pt" : String(format: "%.1f pt", v)
+        }
+    }
+}
+
+private struct ResetRow: View {
+    @ObservedObject var notch = NotchSettings.shared
+    let category: NotchSettings.Category
+    var body: some View {
+        HStack {
+            Spacer()
+            Button("Reset to Defaults") { notch.reset(category) }
+                .controlSize(.small)
+        }
+    }
+}
 
 private struct IslandPane: View {
     @ObservedObject var settings = SettingsStore.shared
+    @ObservedObject var notch = NotchSettings.shared
+    @ObservedObject var ui: SettingsNavigation
 
     var body: some View {
         Form {
+            Section("Appearance") {
+                SettingSlider(key: .compactWing, title: "Compact notch width (each side)")
+                SettingSlider(key: .compactHeightExtra, title: "Compact notch height (extra)")
+                SettingSlider(key: .expandedWidth, title: "Expanded notch width")
+                SettingSlider(key: .expandedHeight, title: "Expanded notch height")
+                SettingSlider(key: .cornerRadius, title: "Corner radius")
+                SettingSlider(key: .contentPadding, title: "Content padding")
+                SettingSlider(key: .artworkSize, title: "Media artwork size")
+                SettingSlider(key: .iconSize, title: "Notch icon size")
+                SettingSlider(key: .hudWing, title: "HUD width (each side)")
+                ResetRow(category: .appearance)
+            }
+            Section("Selfie") {
+                SettingSlider(key: .selfieWidth, title: "Selfie width")
+                SettingSlider(key: .selfieHeight, title: "Selfie height")
+                SettingSlider(key: .selfiePreviewInset, title: "Camera preview inset")
+                Toggle("Mirrored camera preview", isOn: notch.binding(.mirroredPreview))
+                Toggle("Photo capture feedback (flash)", isOn: notch.binding(.photoFeedback))
+                ResetRow(category: .selfie)
+            }
+            Section("Animations") {
+                SettingSlider(key: .openSpeed, title: "Opening speed", unit: "×")
+                SettingSlider(key: .closeSpeed, title: "Closing speed", unit: "×")
+                SettingSlider(key: .transitionSpeed, title: "Module transition speed", unit: "×")
+                SettingSlider(key: .springIntensity, title: "Spring intensity", unit: "%")
+                SettingSlider(key: .hoverSpeed, title: "Hover animation speed", unit: "×")
+                SettingSlider(key: .hoverOpenDelay, title: "Hover opening delay", unit: "s")
+                SettingSlider(key: .hoverCloseDelay, title: "Hover closing delay", unit: "s")
+                SettingSlider(key: .hudDuration, title: "HUD display duration", unit: "s")
+                ResetRow(category: .animations)
+            }
             Section {
                 Toggle("Always show the notch", isOn: $settings.islandAlwaysNotch)
-            } footer: {
-                Explanation(text: "Keeps a black notch at the top of the screen, also on Macs and displays without a real notch, so the island always has a place to grow from. Point at it while Spotify is paused to open the player.")
-            }
-            Section {
-                Toggle("Spotify in the notch", isOn: $settings.islandMusic)
-                Toggle("Album art", isOn: $settings.islandArtwork)
-                    .disabled(!settings.islandMusic)
-            } footer: {
-                Explanation(text: "While Spotify plays, the cover and a small waveform sit around the notch. Click it for the player: progress, shuffle, previous, play/pause, next and the audio output. Album art is downloaded from Spotify's image server, one small picture per song. macOS asks once whether MacShift may control Spotify.")
-            }
-            Section {
-                Toggle("AirPods animation", isOn: $settings.islandAirPods)
+                Toggle("Open notch on hover", isOn: notch.binding(.openOnHover))
+                Toggle("Close notch when cursor leaves", isOn: notch.binding(.closeOnLeave))
+                Toggle("Show media activity", isOn: $settings.islandMusic)
+                Toggle("Album art", isOn: $settings.islandArtwork).disabled(!settings.islandMusic)
+                Toggle("Show volume HUD", isOn: notch.binding(.showVolumeHUD))
+                Toggle("Show brightness HUD", isOn: notch.binding(.showBrightnessHUD))
+                Toggle("Show lockscreen activity", isOn: notch.binding(.showOnLockScreen))
                 Toggle("Unlock animation", isOn: $settings.islandUnlock)
+                Toggle("AirPods animation", isOn: $settings.islandAirPods)
+                Toggle("Charging animation", isOn: notch.binding(.showCharging))
+                Toggle("Launch at login", isOn: Binding(
+                    get: { ui.launchAtLogin },
+                    set: { _ = LoginItem.set($0); ui.refreshLoginItem() }))
+            } header: {
+                Text("Behavior")
             } footer: {
-                Explanation(text: "AirPods: the island shows your AirPods and their battery when they connect (macOS asks once for Bluetooth). Unlock: a lock opens in the notch right after you unlock the Mac. The lock screen itself can't show the island: that needs private macOS APIs.")
+                Explanation(text: "Media: Spotify and Apple Music (browsers and other players can't be read by apps outside Apple since macOS 15.4). Volume and brightness: the keys are shown in the notch instead of the system's indicator; outputs without volume control and external displays keep the system's behaviour. Lock screen: shown on your own lock screen, never at the login window. Needs Accessibility for the keys and the menu bar check.")
             }
             Section {
-                Explanation(text: "Quit Alcove (or another notch app) to use the island: such apps draw in a private layer above every window, so two islands would overlap. While Notch Mirror is open, the island steps aside.")
+                Toggle("Sound effects", isOn: notch.binding(.sounds))
+                Group {
+                    Toggle("Lock", isOn: notch.binding(.soundLock))
+                    Toggle("Unlock", isOn: notch.binding(.soundUnlock))
+                    Toggle("Photo", isOn: notch.binding(.soundPhoto))
+                    Toggle("Volume change (follows the system setting)", isOn: notch.binding(.soundVolumeFeedback))
+                    SettingSlider(key: .soundVolume, title: "Sound effect volume", unit: "%")
+                }
+                .disabled(!notch[.sounds])
+            } header: {
+                Text("Sounds")
+            } footer: {
+                Explanation(text: "Short sounds from macOS itself (the system's lock, shutter and volume sounds).")
+            }
+            Section {
+                HStack {
+                    Spacer()
+                    Button("Reset All Notch Settings", role: .destructive) { notch.resetAll() }
+                }
             }
         }
     }

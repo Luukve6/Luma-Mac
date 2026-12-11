@@ -60,16 +60,20 @@ enum AudioOutputs {
     }
 }
 
-/// The default output's volume, kept current by Core Audio listeners while
-/// the player is open (nothing runs otherwise), for the island's slider.
-final class AudioVolume: ObservableObject {
+/// The default output's volume and mute: read and set through Core Audio,
+/// kept current by listeners while something shows it (the player's volume
+/// row, the volume HUD); nothing runs otherwise.
+final class SystemAudio: ObservableObject {
+    static let shared = SystemAudio()
+
     @Published private(set) var level: Float = 0
+    @Published private(set) var muted = false
     @Published private(set) var deviceName = ""
     /// White fill while the volume is being changed (here or with the keys).
     @Published private(set) var highlighted = false
 
     private var device = AudioDeviceID(0)
-    private var running = false
+    private var users = 0
     private var dragging = false
     private var highlightGeneration = 0
     private lazy var volumeListener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in self?.read(highlight: true) }
@@ -77,28 +81,67 @@ final class AudioVolume: ObservableObject {
 
     private var volumeAddress = AudioObjectPropertyAddress(mSelector: kAudioHardwareServiceDeviceProperty_VirtualMainVolume,
                                                           mScope: kAudioDevicePropertyScopeOutput, mElement: kAudioObjectPropertyElementMain)
+    private var muteAddress = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyMute,
+                                                        mScope: kAudioDevicePropertyScopeOutput, mElement: kAudioObjectPropertyElementMain)
     private var defaultAddress = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice,
                                                            mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
 
+    /// Listeners on while at least one user shows the volume.
     func start() {
-        guard !running else { return }
-        running = true
+        users += 1
+        guard users == 1 else { return }
         AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &defaultAddress, .main, deviceListener)
         attach()
     }
 
     func stop() {
-        guard running else { return }
-        running = false
+        guard users > 0 else { return }
+        users -= 1
+        guard users == 0 else { return }
         AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &defaultAddress, .main, deviceListener)
         detach()
     }
 
+    /// Whether the current output's volume can be set (HDMI and some USB
+    /// outputs can't; the system then keeps its own behaviour).
+    var canSetVolume: Bool {
+        let id = AudioOutputs.defaultDevice
+        var settable = DarwinBoolean(false)
+        return AudioObjectIsPropertySettable(id, &volumeAddress, &settable) == noErr && settable.boolValue
+    }
+
     func set(_ value: Float) {
+        if users == 0 { device = AudioOutputs.defaultDevice }
         var v = min(1, max(0, value))
         AudioObjectSetPropertyData(device, &volumeAddress, 0, nil, UInt32(MemoryLayout<Float32>.size), &v)
         level = v
+        if v > 0, muted { setMuted(false) }
         highlight()
+    }
+
+    /// One key press: a sixteenth, or a quarter of that with ⌥⇧ (as macOS).
+    func step(up: Bool, fine: Bool) {
+        refreshNow()
+        let unit: Float = fine ? 1 / 64 : 1 / 16
+        let target = ((level / unit).rounded() + (up ? 1 : -1)) * unit
+        if up, muted { setMuted(false) }
+        set(target)
+    }
+
+    func setMuted(_ value: Bool) {
+        if users == 0 { device = AudioOutputs.defaultDevice }
+        var m: UInt32 = value ? 1 : 0
+        AudioObjectSetPropertyData(device, &muteAddress, 0, nil, UInt32(MemoryLayout<UInt32>.size), &m)
+        muted = value
+        highlight()
+    }
+
+    func toggleMute() { refreshNow(); setMuted(!muted) }
+
+    /// Reads the current output's state without listeners.
+    func refreshNow() {
+        if users == 0 { device = AudioOutputs.defaultDevice }
+        read(highlight: false)
     }
 
     func beginDrag() { dragging = true; highlight() }
@@ -108,15 +151,17 @@ final class AudioVolume: ObservableObject {
         device = AudioOutputs.defaultDevice
         deviceName = AudioOutputs.all().first { $0.id == device }?.name ?? ""
         AudioObjectAddPropertyListenerBlock(device, &volumeAddress, .main, volumeListener)
+        AudioObjectAddPropertyListenerBlock(device, &muteAddress, .main, volumeListener)
         read(highlight: false)
     }
 
     private func detach() {
         AudioObjectRemovePropertyListenerBlock(device, &volumeAddress, .main, volumeListener)
+        AudioObjectRemovePropertyListenerBlock(device, &muteAddress, .main, volumeListener)
     }
 
     private func deviceChanged() {
-        guard running else { return }
+        guard users > 0 else { return }
         detach()
         attach()
     }
@@ -124,10 +169,14 @@ final class AudioVolume: ObservableObject {
     private func read(highlight shouldHighlight: Bool) {
         var v = Float32(0)
         var size = UInt32(MemoryLayout<Float32>.size)
-        guard AudioObjectGetPropertyData(device, &volumeAddress, 0, nil, &size, &v) == noErr else { return }
-        guard abs(v - level) > 0.001 || !shouldHighlight else { return }
-        level = v
-        if shouldHighlight { highlight() }
+        let gotVolume = AudioObjectGetPropertyData(device, &volumeAddress, 0, nil, &size, &v) == noErr
+        var m: UInt32 = 0
+        var msize = UInt32(MemoryLayout<UInt32>.size)
+        let gotMute = AudioObjectGetPropertyData(device, &muteAddress, 0, nil, &msize, &m) == noErr
+        let changed = (gotVolume && abs(v - level) > 0.001) || (gotMute && (m != 0) != muted)
+        if gotVolume { level = v }
+        if gotMute { muted = m != 0 }
+        if shouldHighlight, changed { highlight() }
     }
 
     private func highlight() {

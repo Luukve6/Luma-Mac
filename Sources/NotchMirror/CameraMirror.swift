@@ -24,12 +24,13 @@ final class CameraMirror: ObservableObject {
     private var photoDelegates: [PhotoDelegate] = []
     private var generation = 0
 
-    /// The built-in camera when present (not Continuity Camera or external
-    /// webcams); with the lid closed, whatever camera macOS offers.
+    /// The built-in camera when present; otherwise an external webcam or
+    /// Continuity Camera (looked up each time, so cameras can come and go).
     static func preferredDevice() -> AVCaptureDevice? {
-        let builtIn = AVCaptureDevice.DiscoverySession(
-            deviceTypes: [.builtInWideAngleCamera], mediaType: .video, position: .unspecified).devices
-        return builtIn.first ?? AVCaptureDevice.default(for: .video)
+        let devices = AVCaptureDevice.DiscoverySession(
+            deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera], mediaType: .video, position: .unspecified).devices
+        return devices.first { $0.deviceType == .builtInWideAngleCamera && $0.isConnected }
+            ?? devices.first { $0.isConnected && !$0.isSuspended }
     }
 
     func start() {
