@@ -11,7 +11,8 @@
 //  the notch always returns to the right state.
 //
 //  One window, created once and kept: it never closes between states (no
-//  rebuild, no flicker). While a shape changes the window is large enough
+//  rebuild, no flicker). The compact music activity is always full width
+//  around the notch, as in Alcove, also where menu titles reach the notch. While a shape changes the window is large enough
 //  for both shapes; once the spring has settled it shrinks to the shape so
 //  the menu bar around it stays clickable. Nothing polls: everything is
 //  event-driven, and monitors exist only while they're needed.
@@ -44,7 +45,6 @@ final class NotchStateManager {
     private var observers: [NSObjectProtocol] = []
     private var started = false
     private var lastTrackID: String?
-    private var availableWing: CGFloat?
 
     private init() {
         media.onChange = { [weak self] in self?.mediaChanged() }
@@ -73,13 +73,9 @@ final class NotchStateManager {
             observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
                 self?.screenChanged()
             })
-            observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
-                self?.measureMenuBar()
-            })
             observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
                 self?.render()
             })
-            measureMenuBar()
             if lock.isLocked { state.locked = notch[.showOnLockScreen] }
         }
         if let model, let g = makeGeometry() { model.geometry = g }
@@ -90,7 +86,7 @@ final class NotchStateManager {
 
     private func mediaChanged() {
         let trackID = media.track?.id
-        if trackID != lastTrackID { lastTrackID = trackID; measureMenuBar() }
+        if trackID != lastTrackID { lastTrackID = trackID }
         artworkChanged()
         if media.isPlaying { pausedAt = nil }
         else if pausedAt == nil, media.track != nil {
@@ -192,7 +188,6 @@ final class NotchStateManager {
         guard let layout = NotchScreen.layout(scale: 1) else { return nil }
         var g = IslandGeometry(notch: layout.notch, screenTop: layout.screenTop)
         g.metrics = notch.metrics
-        g.availableWing = availableWing
         return g
     }
 
@@ -294,17 +289,8 @@ final class NotchStateManager {
         lockSpace = nil
         lockSpaceTried = false
         after(0.5, "screen") { [weak self] in
-            self?.measureMenuBar()
             self?.render(force: true)
         }
-    }
-
-    private func measureMenuBar() {
-        guard let layout = NotchScreen.layout(scale: 1) else { return }
-        let wing = MenuBarSpace.availableWing(around: layout.notch, screenTop: layout.screenTop)
-        guard wing != availableWing else { return }
-        availableWing = wing
-        if model != nil { render() }
     }
 
     private func ensureLockSpace() {

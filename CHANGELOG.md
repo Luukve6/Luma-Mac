@@ -17,7 +17,7 @@
 - **Sound effects** (lock, unlock, photo, volume) from macOS's own sounds, with settings per sound and a volume.
 - Launch at login is on by default for new installs of Luma (toggle under General and Notch).
 - Hover backgrounds and press feedback on every player control; sliders thicken while dragging.
-- Compact music view adapts to the free menu bar space around the notch (narrower, waveform only, or a strip under the menu bar).
+- Compact music view is always full width around the notch, as in Alcove (also where menu titles reach the notch).
 - Selfie messages in the notch: "No camera available", "Camera access denied", "Camera unavailable", "Unable to capture photo". External and Continuity cameras are found automatically.
 
 ### Notes
