@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.3 — 2026-12-11
+
+### Fixed
+- Open player layout matches Alcove point for point (checked against a screen capture of Alcove, within 1–2 px at 2×): every element now has a fixed position instead of stacks that pushed the content 15–25 pt down. Title 15 pt medium, artist 13 pt grey, cover 56 pt with 12 pt corners, times 10 pt, 6 pt bar from x 53 to 287 with Alcove's grey fill and dark track, controls at Alcove's centres and glyph sizes.
+
 ## 1.6.2 — 2026-12-11
 
 ### Changed

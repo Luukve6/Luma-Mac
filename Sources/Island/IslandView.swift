@@ -163,55 +163,83 @@ private struct Artwork: View {
     }
 }
 
-/// The open player, laid out to Alcove's measurements (pt, 345 × 175):
-/// cover 56 at 18/18, titles bottom-aligned 16 to its right, waveform
-/// 22 × 11 at 25.5 from the right, a 6 pt progress bar centred at y 93.75,
-/// and five controls centred at y 135, 65.5 apart.
+/// The open player, placed point for point as Alcove draws it on a 13"
+/// MacBook Air (345 × 175 pt, measured from screen captures). Fixed
+/// positions rather than stacks, so nothing pushes anything else around.
 private struct MusicPlayer: View {
     @ObservedObject var spotify: SpotifyBridge
     let topInset: CGFloat
 
+    private static let gray = Color(white: 0.51)
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .bottom, spacing: 16) {
-                Artwork(image: spotify.artwork, corner: 10).frame(width: 56, height: 56)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(spotify.track?.name ?? "Not Playing")
-                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
-                    Text(spotify.track?.artist ?? "Spotify")
-                        .font(.system(size: 13)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
-                }
-                .padding(.bottom, 2)
-                Spacer(minLength: 8)
-                WaveformBars(color: spotify.accent, playing: spotify.isPlaying)
-                    .frame(width: 22, height: 11)
-                    .frame(height: 56, alignment: .top)
-                    .padding(.top, 22)
-            }
-            .padding(.top, 18)
-            .padding(.leading, 18)
-            .padding(.trailing, 25.5)
+        ZStack(alignment: .topLeading) {
+            Artwork(image: spotify.artwork, corner: 12)
+                .frame(width: 56, height: 56)
+                .offset(x: 18, y: 18)
+
+            BaselineText(spotify.track?.name ?? "Not Playing", size: 15, weight: .medium, color: .white)
+                .frame(width: 199, alignment: .leading)
+                .offset(x: 89.5, y: 54)
+            BaselineText(spotify.track?.artist ?? "Spotify", size: 13, weight: .regular, color: Self.gray)
+                .frame(width: 199, alignment: .leading)
+                .offset(x: 90.5, y: 69)
+
+            WaveformBars(color: spotify.accent, playing: spotify.isPlaying)
+                .frame(width: 20, height: 10.5)
+                .offset(x: 299.5, y: 40.5)
 
             ProgressRow(spotify: spotify)
-                .frame(height: 14)
-                .padding(.top, 12.75)
-                .padding(.horizontal, 21.5)
 
-            HStack(spacing: 0) {
-                ControlButton(symbol: "shuffle", size: 17, dimmed: !spotify.shuffling) { spotify.toggleShuffle() }
-                ControlButton(symbol: "backward.fill", size: 21) { spotify.previous() }
-                ControlButton(symbol: spotify.isPlaying ? "pause.fill" : "play.fill", size: 28) { spotify.playPause() }
-                    .contentTransition(.symbolEffect(.replace))
-                ControlButton(symbol: "forward.fill", size: 21) { spotify.next() }
-                OutputButton()
-            }
-            .padding(.top, 18.25)
-            .padding(.leading, 8.75)
-            Spacer(minLength: 0)
+            ControlButton(symbol: "shuffle", size: 17.5, color: spotify.shuffling ? .white : Color(white: 0.24)) { spotify.toggleShuffle() }
+                .position(x: 41.5, y: 135)
+            ControlButton(symbol: "backward.fill", size: 17.5) { spotify.previous() }
+                .position(x: 106.75, y: 135)
+            ControlButton(symbol: spotify.isPlaying ? "pause.fill" : "play.fill", size: 27.5) { spotify.playPause() }
+                .contentTransition(.symbolEffect(.replace))
+                .position(x: 172.25, y: 135)
+            ControlButton(symbol: "forward.fill", size: 17.5) { spotify.next() }
+                .position(x: 238.75, y: 135)
+            OutputButton()
+                .position(x: 302.75, y: 135)
         }
+        .frame(width: IslandGeometry.expandedWidth, height: IslandGeometry.expandedContentHeight, alignment: .topLeading)
     }
 }
 
+/// A one-line text placed by its baseline: `.offset(x:, y: baseline)` puts
+/// the baseline at that y (the text's top is the font's ascender above it).
+private struct BaselineText: View {
+    let text: String
+    let size: CGFloat
+    let weight: Font.Weight
+    let color: Color
+    init(_ text: String, size: CGFloat, weight: Font.Weight, color: Color) {
+        self.text = text; self.size = size; self.weight = weight; self.color = color
+    }
+    var body: some View {
+        Text(text)
+            .font(.system(size: size, weight: weight))
+            .foregroundStyle(color)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .offset(y: -Self.ascender(size, weight))
+    }
+
+    static func ascender(_ size: CGFloat, _ weight: Font.Weight) -> CGFloat {
+        let w: NSFont.Weight
+        switch weight {
+        case .semibold: w = .semibold
+        case .medium: w = .medium
+        case .bold: w = .bold
+        default: w = .regular
+        }
+        return NSFont.systemFont(ofSize: size, weight: w).ascender
+    }
+}
+
+/// Times at baseline 97 (22.5 pt from each edge), bar from x 53 to 287 at
+/// y 91, 6 pt tall: grey fill on a dark grey track, as Alcove.
 private struct ProgressRow: View {
     @ObservedObject var spotify: SpotifyBridge
 
@@ -220,27 +248,28 @@ private struct ProgressRow: View {
         TimelineView(.periodic(from: .now, by: spotify.isPlaying ? 0.5 : 3600)) { context in
             let duration = max(1, spotify.track?.duration ?? 1)
             let position = spotify.currentPosition(at: context.date)
-            HStack(spacing: 10) {
-                Text(Self.time(position)).lineLimit(1).fixedSize()
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color.white.opacity(0.2))
-                        Capsule().fill(Color.white.opacity(0.75))
-                            .frame(width: geo.size.width * CGFloat(position / duration))
-                    }
-                    .frame(height: 6)
-                    .frame(maxHeight: .infinity)
-                    .contentShape(Rectangle())
-                    .gesture(DragGesture(minimumDistance: 0).onEnded { value in
-                        let fraction = min(1, max(0, value.location.x / max(1, geo.size.width)))
-                        spotify.seek(to: Double(fraction) * duration)
-                    })
+            ZStack(alignment: .topLeading) {
+                BaselineText(Self.time(position), size: 10, weight: .medium, color: Color(white: 0.48))
+                    .monospacedDigit()
+                    .offset(x: 21, y: 97)
+                BaselineText("-" + Self.time(max(0, duration - position)), size: 10, weight: .medium, color: Color(white: 0.48))
+                    .monospacedDigit()
+                    .frame(width: 60, alignment: .trailing)
+                    .offset(x: 322.5 - 60, y: 97)
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color(white: 0.15))
+                    Capsule().fill(Color(white: 0.51))
+                        .frame(width: max(6, 234 * CGFloat(position / duration)))
                 }
-.frame(height: 14)
-                Text("-" + Self.time(max(0, duration - position))).lineLimit(1).fixedSize()
+                .frame(width: 234, height: 6)
+                .frame(height: 16)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0).onEnded { value in
+                    let fraction = min(1, max(0, value.location.x / 234))
+                    spotify.seek(to: Double(fraction) * duration)
+                })
+                .offset(x: 53, y: 86)
             }
-            .font(.system(size: 10, weight: .medium).monospacedDigit())
-            .foregroundStyle(.white.opacity(0.55))
         }
     }
 
@@ -253,15 +282,15 @@ private struct ProgressRow: View {
 private struct ControlButton: View {
     let symbol: String
     let size: CGFloat
-    var dimmed = false
+    var color: Color = .white
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: .semibold))
-                .foregroundStyle(.white.opacity(dimmed ? 0.35 : 1))
-                .frame(width: 65.5, height: 32)
+                .foregroundStyle(color)
+                .frame(width: 44, height: 36)
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
@@ -284,9 +313,9 @@ private struct OutputButton: View {
             OutputMenu.shared.show()
         } label: {
             Image(systemName: OutputMenu.symbol(for: OutputMenu.currentName))
-                .font(.system(size: 20, weight: .regular))
-                .foregroundStyle(.white.opacity(0.45))
-                .frame(width: 65.5, height: 32)
+                .font(.system(size: 18, weight: .regular))
+                .foregroundStyle(Color(white: 0.48))
+                .frame(width: 44, height: 36)
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
