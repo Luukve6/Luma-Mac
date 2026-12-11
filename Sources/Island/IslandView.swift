@@ -185,25 +185,14 @@ private struct Artwork: View {
     }
 }
 
-/// Under the controls when the output button is clicked: the output's
-/// icon (AirPods when those play) and a bar across the player with the
-/// volume in grey — white while it changes.
+/// Under the controls when the output button is clicked: a bar as long
+/// as the progress bar with the volume in grey — white while it changes.
 private struct VolumeRow: View {
     @ObservedObject var audio: AudioVolume
-    private static let barX: CGFloat = 50, barWidth: CGFloat = 274
+    private static let barX: CGFloat = 53, barWidth: CGFloat = 234
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Button { OutputMenu.shared.show() } label: {
-                Image(systemName: OutputMenu.symbol(for: audio.deviceName))
-                    .font(.system(size: 14, weight: .regular))
-                    .foregroundStyle(audio.highlighted ? Color.white : Color(white: 0.55))
-                    .frame(width: 30, height: 24)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(PressStyle())
-            .position(x: 30, y: 16)
-
             ZStack(alignment: .leading) {
                 Capsule().fill(Color(white: 0.15))
                 Capsule().fill(audio.highlighted ? Color.white : Color(white: 0.51))

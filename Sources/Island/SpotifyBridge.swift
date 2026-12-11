@@ -78,7 +78,48 @@ final class SpotifyBridge: ObservableObject {
     func playPause() { send("playpause"); optimistic { $0.isPlaying.toggle() } }
     func next() { send("next track") }
     func previous() { send("previous track") }
-    func toggleShuffle() { send("set shuffling to not shuffling"); optimistic { $0.shuffling.toggle() } }
+    /// Spotify accepts `set shuffling` from AppleScript but ignores it (and
+    /// keeps reporting false), so shuffle goes through Spotify's own
+    /// Playback ▸ Shuffle menu item, with Accessibility (which MacShift
+    /// asks for anyway). From then on the island keeps the state itself.
+    func toggleShuffle() {
+        optimistic { $0.shuffling.toggle() }
+        shuffleKnownLocally = true
+        guard Self.isRunning else { return }
+        scriptQueue.async {
+            if !Self.pressShuffleMenuItem() {
+                _ = Self.run("tell application \"Spotify\" to set shuffling to not shuffling")
+            }
+        }
+    }
+    private var shuffleKnownLocally = false
+
+    private static func pressShuffleMenuItem() -> Bool {
+        guard AXIsProcessTrusted(),
+              let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.spotify.client").first else { return false }
+        func children(_ element: AXUIElement) -> [AXUIElement] {
+            var value: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &value) == .success else { return [] }
+            return value as? [AXUIElement] ?? []
+        }
+        func title(_ element: AXUIElement) -> String {
+            var value: CFTypeRef?
+            AXUIElementCopyAttributeValue(element, kAXTitleAttribute as CFString, &value)
+            return value as? String ?? ""
+        }
+        let root = AXUIElementCreateApplication(app.processIdentifier)
+        var bar: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(root, kAXMenuBarAttribute as CFString, &bar) == .success, let bar else { return false }
+        let titles: Set<String> = ["shuffle", "willekeurig", "willekeurig afspelen", "shuffle afspelen"]
+        for top in children(bar as! AXUIElement) {
+            for menu in children(top) {
+                for item in children(menu) where titles.contains(title(item).lowercased()) {
+                    return AXUIElementPerformAction(item, kAXPressAction as CFString) == .success
+                }
+            }
+        }
+        return false
+    }
     func seek(to seconds: Double) {
         send("set player position to \(String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), seconds))")
         position = seconds
@@ -150,7 +191,7 @@ final class SpotifyBridge: ObservableObject {
                     self.position = number(parts[6])
                     self.positionDate = Date()
                 }
-                self.shuffling = parts[8] == "true"
+                if !self.shuffleKnownLocally { self.shuffling = parts[8] == "true" }
                 self.loadArtwork(parts[7])
                 self.onChange()
             }

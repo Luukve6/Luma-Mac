@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.5 — 2026-12-11
+
+### Changed
+- Volume bar is as long as the progress bar (x 53–287); the output icon left of it is gone.
+
+### Fixed
+- Shuffle: Spotify ignores `set shuffling` from AppleScript, so the button now presses Spotify's own Playback ▸ Shuffle menu item through Accessibility (AppleScript remains the fallback without it).
+
 ## 1.6.4 — 2026-12-11
 
 ### Added
