@@ -9,6 +9,7 @@
 - Clicking the camera icon while the mirror was open closed it and reopened it right away (the press closed it, the release toggled it open again). The icon now toggles cleanly.
 
 ### Changed
+- Slower, smoother closing animation: the image fades and sinks away, the island draws up into a pill and narrows back into the notch on overlapping critically damped springs (about 0.85 s at speed 1×). The camera stops once the image has faded, so no black frame shows.
 - The island uses the highest window level. Alcove still draws over it: Alcove's own windows sit in a layer that public APIs can't reach or hide, so full precedence over Alcove isn't possible without private APIs.
 
 ## 1.5.0 — 2026-12-11

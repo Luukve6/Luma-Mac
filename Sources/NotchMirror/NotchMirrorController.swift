@@ -126,6 +126,7 @@ final class NotchMirrorController: NSObject {
         panel.setFrame(layout.panelFrame, display: false)
         panel.orderFrontRegardless()
 
+        camera.stop()    // a session from a close still fading out
         camera.start()
         installMonitors()
 
@@ -153,9 +154,8 @@ final class NotchMirrorController: NSObject {
         Log.core.debug("notch mirror close: \(reason, privacy: .public)")
         isOpen = false
         refreshIcon()
-        camera.stop()
         removeMonitors()
-        guard let model, let panel else { return }
+        guard let model, let panel else { camera.stop(); return }
         hideGeneration += 1
         let generation = hideGeneration
         let hide = { [weak self] in
@@ -170,24 +170,33 @@ final class NotchMirrorController: NSObject {
             self.model = nil
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { _ = malloc_zone_pressure_relief(nil, 0) }
         }
-        guard animated else { hide(); return }
-        // Reverse: content out, shorter, then narrower, back into the notch.
+        guard animated else { camera.stop(); hide(); return }
+        // Reverse, Dynamic Island style: the image softens and sinks away,
+        // the island draws up into a pill, then the pill narrows back into
+        // the notch. Critically damped springs ("smooth") that overlap, so
+        // the shape never stops between the two phases.
         let layout = model.layout
         let k = timeScale
-        withAnimation(.easeIn(duration: 0.1 * k)) { model.contentOpacity = 0 }
-        withAnimation(.spring(response: 0.3 * k, dampingFraction: 1)) {
+        withAnimation(.easeOut(duration: 0.22 * k)) { model.contentOpacity = 0 }
+        withAnimation(.smooth(duration: 0.5 * k).delay(0.04 * k)) {
             model.size = layout.wideSize
             model.bottomRadius = min(layout.expandedBottomRadius, layout.notch.height / 2)
         }
-        withAnimation(.spring(response: 0.28 * k, dampingFraction: 1).delay(0.12 * k)) {
+        withAnimation(.smooth(duration: 0.55 * k).delay(0.2 * k)) {
             model.size = layout.collapsedSize
             model.ear = NotchLayout.earCollapsed
             model.bottomRadius = layout.collapsedBottomRadius
         }
-        // Hide once the island is back inside the notch. A fixed time, not
-        // an animation completion: completions can be skipped when an
-        // animation is interrupted, and a hidden panel must never linger.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.62 * k, execute: hide)
+        // The camera stops once the image has faded (no black frame while
+        // it is still visible); the window goes once the island is back in
+        // the notch. Fixed times, not animation completions: completions
+        // can be skipped when an animation is interrupted, and neither the
+        // camera nor a hidden panel may linger.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22 * k) { [weak self] in
+            guard let self, !self.isOpen else { return }
+            self.camera.stop()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.85 * k, execute: hide)
     }
 
     // MARK: Closing triggers (installed only while open)
